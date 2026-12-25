@@ -1,0 +1,12 @@
+venv/
+.env
+*.sqlite3
+__pycache__/
+*.pyc
+node_modules/
+dist/
+logs/
+proctor_data/
+face_models/
+*.backup
+.env
