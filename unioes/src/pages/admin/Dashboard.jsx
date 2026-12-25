@@ -5,6 +5,7 @@ import { App as AntApp, Button, Card, Empty, Form, Input, Modal, Popconfirm, Sel
 import { api, passwordRules, PASSWORD_HINT } from "../../api/client.js";
 import { fmtDate } from "../../components/common/constants.js";
 import AppealCard from "../../components/common/AppealCard.jsx";
+import StudentsImport from "../../components/admin/StudentsImport.jsx";
 import { APPEAL_STATUS } from "../../components/common/constants.js";
 
 const ROLE = { student: "Студент", teacher: "Преподаватель", observer: "Наблюдатель", admin: "Администратор" };
@@ -25,6 +26,7 @@ function Users() {
   const [rows, load] = useList(`/admin/users/${role ? `?role=${role}` : ""}`);
   const [groups] = useList("/admin/groups/");
   const [open, setOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
   const [form] = Form.useForm();
   const [editForm] = Form.useForm();
   const [pwForm] = Form.useForm();
@@ -46,6 +48,7 @@ function Users() {
         <h1 className="text-xl font-semibold">Пользователи</h1>
         <div className="flex gap-2">
           <Select allowClear placeholder="Все роли" style={{ width: 180 }} onChange={(v) => setRole(v || "")} options={Object.entries(ROLE).map(([value, label]) => ({ value, label }))} />
+          <Button onClick={() => setImportOpen(true)}>Добавить студентов из HEMIS</Button>
           <Button type="primary" onClick={() => setOpen(true)}>Создать пользователя</Button>
         </div>
       </div>
@@ -55,8 +58,10 @@ function Users() {
         { title: "Группа", render: (_, u) => u.role === "student"
           ? <Select size="small" style={{ width: 150 }} allowClear placeholder="Не назначена" value={u.edu_group || undefined}
               options={(groups || []).map((g) => ({ value: g.name, label: g.name }))} onChange={(v) => patch(u, { edu_group: v || "" })} /> : "—" },
+        { title: "Telegram", render: (_, u) => (u.telegram ? <Tag color="green">привязан</Tag> : <Tag color={u.has_phone ? "default" : "red"}>{u.has_phone ? "не привязан" : "нет телефона"}</Tag>) },
         { title: "Активен", render: (_, u) => <Switch checked={u.is_active} onChange={(v) => patch(u, { is_active: v })} /> },
         { title: "", render: (_, u) => <div className="flex gap-2"><Button size="small" onClick={() => { setEdit(u); editForm.setFieldsValue({ full_name: u.full_name, role: u.role }); }}>Изменить</Button><Button size="small" onClick={() => setPwUser(u)}>Сбросить пароль</Button></div> }]} />
+      <StudentsImport open={importOpen} onClose={() => setImportOpen(false)} onDone={load} />
       <Modal open={!!edit} title="Изменить пользователя" onCancel={() => setEdit(null)} onOk={() => editForm.submit()} okText="Сохранить" cancelText="Отмена">
         <Form form={editForm} layout="vertical" onFinish={saveEdit}>
           <Form.Item name="full_name" label="ФИО" rules={[{ required: true }]}><Input /></Form.Item>

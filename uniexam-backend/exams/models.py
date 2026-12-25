@@ -67,6 +67,7 @@ class Exam(models.Model):
     variants_unique = models.BooleanField(default=True)  # «без повторов» между студентами (по возможности)
     variant_config = models.JSONField(default=dict, blank=True)  # {"easy": 5, "medium": 10, "hard": 5}
     show_results_immediately = models.BooleanField(default=True)
+    variant_count = models.PositiveSmallIntegerField(default=0)  # 0 — у каждого студента свой набор; N — N общих вариантов на всех
     proctoring = models.JSONField(default=dict, blank=True)  # настройки прокторинга, см. exams/proctoring.py
     results_published = models.BooleanField(default=False)  # преподаватель открыл результаты вручную
 
@@ -463,3 +464,30 @@ class RollCall(models.Model):
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["exam", "student"], name="one_roll_per_student_exam")]
+
+
+# ───────── База вопросов преподавателя ─────────
+class QuestionBank(models.Model):
+    """Личная база вопросов: в ней может быть сколько угодно вопросов, лимит баллов экзамена здесь не действует.
+    Экзамен собирается из базы: вопросы копируются в экзамен (правки базы потом не меняют прошедшие экзамены)."""
+    teacher = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="question_banks")
+    title = models.CharField(max_length=150)
+    subject = models.CharField(max_length=150, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["title", "id"]
+
+
+class BankQuestion(models.Model):
+    bank = models.ForeignKey(QuestionBank, on_delete=models.CASCADE, related_name="questions")
+    text = models.TextField()
+    question_type = models.CharField(max_length=10, choices=QuestionType.choices, default=QuestionType.SINGLE)
+    options = models.JSONField(default=list, blank=True)
+    correct_answers = models.JSONField(default=list, blank=True)
+    points = models.PositiveIntegerField(default=1)
+    difficulty = models.CharField(max_length=10, choices=Difficulty.choices, default=Difficulty.MEDIUM)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["id"]

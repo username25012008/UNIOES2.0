@@ -112,19 +112,43 @@ def stats(exam):
             "repeated_questions": shared, "fully_unique": shared == 0}
 
 
+def _shared_variants(exam, students, cfg, unique, count, usage=None):
+    """count общих вариантов; студенты распределяются по ним поровну (случайно)."""
+    rng = random.Random()
+    fakes = [type("V", (), {"id": i})() for i in range(count)]
+    sets = build(exam, fakes, cfg, unique, usage, rng)
+    order = list(students)
+    rng.shuffle(order)
+    return {st.id: sets[i % count] for i, st in enumerate(order)}
+
+
 @transaction.atomic
-def generate(exam, cfg, unique):
-    """Пересоздаёт варианты всем студентам выбранных групп."""
+def generate(exam, cfg, unique, count=None):
+    """Пересоздаёт варианты всем студентам выбранных групп. count=0 — у каждого свой набор, N>0 — N общих вариантов."""
+    count = exam.variant_count if count is None else count
     exam.variants.all().delete()
     students = students_of(exam)
     if not students:
         raise VariantError("В выбранных группах нет активных студентов")
-    data = build(exam, students, cfg, unique)
+    data = _shared_variants(exam, students, cfg, unique, count) if count else build(exam, students, cfg, unique)
     ExamVariant.objects.bulk_create([ExamVariant(exam=exam, student_id=sid, question_ids=ids)
                                      for sid, ids in data.items()])
-    exam.use_variants, exam.variants_unique, exam.variant_config = True, unique, cfg
-    exam.save(update_fields=["use_variants", "variants_unique", "variant_config"])
+    exam.use_variants, exam.variants_unique, exam.variant_config, exam.variant_count = True, unique, cfg, count
+    exam.save(update_fields=["use_variants", "variants_unique", "variant_config", "variant_count"])
     return stats(exam)
+
+
+def sample_variant(exam, cfg=None):
+    """Один пример варианта «как увидит студент»: из уже выданных или собранный на лету."""
+    v = exam.variants.first()
+    if v:
+        by_id = {q.id: q for q in exam.questions.filter(pk__in=v.question_ids)}
+        return [by_id[i] for i in v.question_ids if i in by_id]
+    cfg = cfg or parse_config(exam.variant_config)
+    fake = type("V", (), {"id": 0})()
+    ids = build(exam, [fake], cfg, False)[0]
+    by_id = {q.id: q for q in exam.questions.filter(pk__in=ids)}
+    return [by_id[i] for i in ids]
 
 
 def variant_for(exam, student):
@@ -137,6 +161,15 @@ def variant_for(exam, student):
     problems = check_config(exam, cfg)
     if problems:
         raise VariantError("Вариант невозможно сформировать: " + "; ".join(problems))
+    if exam.variant_count:  # общие варианты: берём тот, что достался меньшему числу студентов
+        have = Counter(tuple(o.question_ids) for o in exam.variants.all())
+        if not have:
+            generate(exam, cfg, exam.variants_unique)
+            return ExamVariant.objects.get(exam=exam, student=student) if \
+                ExamVariant.objects.filter(exam=exam, student=student).exists() else variant_for(exam, student)
+        ids = list(min(have, key=lambda k: have[k]))
+        v, _ = ExamVariant.objects.get_or_create(exam=exam, student=student, defaults={"question_ids": ids})
+        return v
     usage = Counter()
     for other in exam.variants.all():
         usage.update(other.question_ids)

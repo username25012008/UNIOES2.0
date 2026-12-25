@@ -1,0 +1,27 @@
+name: Supabase backup
+# Ежедневная копия базы. Нужен секрет репозитория SUPABASE_DB_URL (Session pooler, порт 5432).
+# Файл содержит персональные данные: храните артефакт только в приватном репозитории.
+on:
+  schedule:
+    - cron: "0 21 * * *"   # 02:00 по Ташкенту
+  workflow_dispatch:
+jobs:
+  dump:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Install PostgreSQL 17 client
+        run: |
+          sudo sh -c 'echo "deb https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" > /etc/apt/sources.list.d/pgdg.list'
+          wget -qO- https://www.postgresql.org/media/keys/ACCC4CF8.asc | sudo tee /etc/apt/trusted.gpg.d/pgdg.asc >/dev/null
+          sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client-17
+      - name: Dump
+        env:
+          DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          test -n "$DB_URL" || { echo "Нет секрета SUPABASE_DB_URL"; exit 1; }
+          /usr/lib/postgresql/17/bin/pg_dump -Fc --no-owner --no-acl -f unioes_$(date +%F).backup "$DB_URL"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: unioes-db-backup
+          path: "*.backup"
+          retention-days: 14

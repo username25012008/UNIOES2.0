@@ -20,7 +20,7 @@ from .entry import EntryError, check_entry_code, check_roll
 from .appeal_window import appeal_deadline
 from .variants import VariantError, questions_for_attempt, variant_for
 from .models import (COUNTED_EVENTS, LOGGED_EVENTS, Answer, Appeal, AppealStatus, Attempt, AttemptEvent,
-                     AttemptStatus, AuditLog, Exam, ExamStatus, log)
+                     AttemptStatus, AuditLog, Exam, ExamStatus, Group, log)
 
 CATEGORIES = {"wrong_question", "wrong_answer", "ambiguous", "technical", "other"}
 MAX_TEXT = 20000
@@ -447,18 +447,28 @@ class WrittenGrading(APIView):
     permission_classes = [IsTeacherOrAdmin]
 
     def get(self, request):
+        """?group=ИМЯ&status=waiting|final — работы выбранной группы. Без group — как раньше: все ждущие проверки."""
+        p = request.query_params
+        status = p.get("status", "waiting")
+        if status not in ("waiting", "final"):
+            return Response({"detail": "status: waiting или final"}, status=400)
         written = Prefetch("answers", queryset=Answer.objects.filter(question__question_type="written")
                            .select_related("question"))
-        qs = (Attempt.objects.filter(status=AttemptStatus.WAITING, exam__teacher=request.user)
-              .select_related("student", "exam").prefetch_related(written))
+        qs = (Attempt.objects.filter(exam__teacher=request.user, answers__question__question_type="written")
+              .distinct().select_related("student", "exam").prefetch_related(written))
+        qs = qs.filter(status=AttemptStatus.WAITING if status == "waiting" else AttemptStatus.FINAL)
+        if p.get("group"):
+            qs = qs.filter(student__edu_group__iexact=p["group"])
+        qs = qs.order_by("submitted_at", "id")
         total, page = paginate(request, qs, default=30)
-        # Экзамены с вариантами проверяются «вслепую»: преподаватель не видит, чей это вариант
+        # Экзамены с вариантами проверяются «вслепую»: имя студента скрыто, виден только номер работы
         return Response([{"id": a.id,
                           "student": f"Работа № {a.id}" if a.exam.use_variants else a.student.full_name,
-                          "group": "" if a.exam.use_variants else a.student.edu_group,
-                          "exam": a.exam.title, "submitted_at": a.submitted_at,
+                          "group": a.student.edu_group, "exam": a.exam.title, "submitted_at": a.submitted_at,
+                          "status": a.status, "score": a.final_score, "max_score": a.exam.max_score,
                           "answers": [{"id": x.id, "question": x.question.text, "max": x.question.points,
-                                       "answer": x.text} for x in a.answers.all()]} for a in page])
+                                       "answer": x.text, "points": x.points, "feedback": x.feedback}
+                                      for x in a.answers.all()]} for a in page])
 
     @transaction.atomic
     def post(self, request):
@@ -489,6 +499,28 @@ class WrittenGrading(APIView):
         a.save()
         log(request, "written_graded", f"attempt:{a.id}", new=a.final_score)
         return Response({"final_score": a.final_score})
+
+
+class GradingGroups(APIView):
+    """Группы преподавателя для проверки письменных: назначенные ему админом и группы его экзаменов."""
+    permission_classes = [IsTeacherOrAdmin]
+
+    def get(self, request):
+        from .models import TeachingAssignment
+        base = Attempt.objects.filter(exam__teacher=request.user, answers__question__question_type="written")
+        names = {}
+        for g in TeachingAssignment.objects.filter(teacher=request.user).select_related("group"):
+            names[g.group.name.lower()] = g.group.name
+        for g in Group.objects.filter(exams__teacher=request.user).distinct():
+            names.setdefault(g.name.lower(), g.name)
+        waiting, final = {}, {}
+        for st, acc in ((AttemptStatus.WAITING, waiting), (AttemptStatus.FINAL, final)):
+            for row in (base.filter(status=st).values("student__edu_group").annotate(n=Count("id", distinct=True))):
+                acc[row["student__edu_group"].lower()] = acc.get(row["student__edu_group"].lower(), 0) + row["n"]
+                names.setdefault(row["student__edu_group"].lower(), row["student__edu_group"])
+        rows = [{"group": nm, "waiting": waiting.get(k, 0), "graded": final.get(k, 0)} for k, nm in names.items() if nm]
+        rows.sort(key=lambda r: (-r["waiting"], r["group"]))
+        return Response(rows)
 
 
 class TeacherResults(APIView):

@@ -147,9 +147,10 @@ async function rawFetch(path, init = {}) {
 }
 
 // Загрузка файла (multipart); Content-Type выставит браузер
-export async function uploadFile(path, file, field = "file") {
+export async function uploadFile(path, file, field = "file", extra = {}) {
   const fd = new FormData();
   fd.append(field, file);
+  Object.entries(extra).forEach(([k, v]) => fd.append(k, v));
   const res = await rawFetch(path, { method: "POST", body: fd });
   const data = await res.json().catch(() => null);
   if (!res.ok) throw new ApiError(res.status, data);

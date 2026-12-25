@@ -100,7 +100,7 @@ def _convert(row, exam):
     qtype = TYPE_ALIASES.get(str(row.get("type") or "single").strip().lower())
     if not qtype:
         raise ValueError("Неизвестный тип (single / multiple / written)")
-    if exam.exam_type == "written" and qtype != "written" or exam.exam_type != "written" and qtype == "written":
+    if exam is not None and (exam.exam_type == "written" and qtype != "written" or exam.exam_type != "written" and qtype == "written"):
         raise ValueError("Тип вопроса не подходит к типу экзамена")
     lvl = LEVEL_ALIASES.get(str(row.get("difficulty") or "medium").strip().lower())
     if not lvl:

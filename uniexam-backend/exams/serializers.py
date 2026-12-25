@@ -130,12 +130,12 @@ class ExamSerializer(serializers.ModelSerializer):
             "max_score", "passing_score",
             "randomize_questions", "allow_multiple_attempts",
             "allow_appeals", "show_results_immediately", "proctoring",
-            "use_variants", "variants_unique", "variant_config",
+            "use_variants", "variants_unique", "variant_config", "variant_count",
             "status", "questions_count", "questions_points",
             "difficulty_distribution", "has_results", "pending_deletion", "created_at", "updated_at",
         ]
         # Статус меняется только через publish / hide / archive
-        read_only_fields = ["status", "use_variants", "variants_unique", "variant_config", "created_at", "updated_at"]
+        read_only_fields = ["status", "use_variants", "variants_unique", "variant_config", "variant_count", "created_at", "updated_at"]
 
     def get_group_names(self, obj):
         return [g.name for g in obj.groups.all()]

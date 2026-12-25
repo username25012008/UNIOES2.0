@@ -1,6 +1,6 @@
 import {
   FileTextOutlined, TrophyOutlined, MailOutlined, UserOutlined,
-  TeamOutlined, EyeOutlined, HomeOutlined, EditOutlined,
+  TeamOutlined, DatabaseOutlined, EyeOutlined, HomeOutlined, EditOutlined,
 } from "@ant-design/icons";
 
 export const MENU = {
@@ -14,6 +14,7 @@ export const MENU = {
   teacher: [
     { to: "/teacher/dashboard", label: "Главная", icon: <HomeOutlined /> },
     { to: "/teacher/exams", label: "Мои экзамены", icon: <FileTextOutlined /> },
+    { to: "/teacher/bank", label: "База вопросов", icon: <DatabaseOutlined /> },
     { to: "/teacher/roll", label: "Перекличка", icon: <TeamOutlined /> },
     { to: "/teacher/grading", label: "Письменные работы", icon: <EditOutlined /> },
     { to: "/teacher/results", label: "Результаты", icon: <TrophyOutlined /> },

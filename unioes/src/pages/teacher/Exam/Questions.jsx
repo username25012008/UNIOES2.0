@@ -2,11 +2,12 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import {
   App, Alert, Button, Card, Empty, Form, Input, InputNumber, Modal,
-  Dropdown, Popconfirm, Progress, Select, Skeleton, Space, Tag, Upload,
+  Popconfirm, Progress, Select, Skeleton, Space, Tag,
 } from "antd";
-import { ArrowLeftOutlined, CodeOutlined, DeleteOutlined, DownloadOutlined, EditOutlined, MinusCircleOutlined, PlusOutlined, UploadOutlined } from "@ant-design/icons";
+import { ArrowLeftOutlined, CodeOutlined, DatabaseOutlined, DeleteOutlined, EditOutlined, MinusCircleOutlined, PlusOutlined } from "@ant-design/icons";
 
-import { api, downloadFile, uploadFile } from "../../../api/client.js";
+import { api } from "../../../api/client.js";
+import BuildFromBank, { SampleVariant } from "../../../components/bank/BuildFromBank.jsx";
 import RichText from "../../../components/common/RichText.jsx";
 import { CODE_TEMPLATE } from "../../../components/common/richtext.js";
 import MathToolbar from "../../../components/common/MathToolbar.jsx";
@@ -28,7 +29,8 @@ export default function Questions() {
   const [error, setError] = useState("");
   const [editing, setEditing] = useState(null); // null | "new" | question
   const [saving, setSaving] = useState(false);
-  const [importing, setImporting] = useState(false);
+  const [bankOpen, setBankOpen] = useState(false);
+  const [sample, setSample] = useState(null);
   const [lang, setLang] = useState("python");
   const textRef = useRef(null);
 
@@ -47,6 +49,13 @@ export default function Questions() {
   useEffect(() => {
     load();
   }, [load]);
+
+  const useVariants = exam?.use_variants;
+  const nQuestions = questions.length;
+  useEffect(() => { // пример одного варианта обновляется после любых изменений набора вопросов
+    if (!useVariants) return;
+    api(`/exams/${id}/sample-variant/`).then((r) => setSample(r.sample)).catch(() => setSample(null));
+  }, [id, useVariants, nQuestions]);
 
   const qtype = Form.useWatch("question_type", form);
   const qtext = Form.useWatch("text", form) || "";
@@ -117,24 +126,6 @@ export default function Questions() {
     }
   };
 
-  const importFile = async (file) => {
-    setImporting(true);
-    try {
-      const r = await uploadFile(`/exams/${id}/questions/import/`, file);
-      message.success(`Загружено вопросов: ${r.imported}`);
-      if (r.warnings?.length) {
-        modal.warning({ title: `Предупреждений: ${r.warnings_total}`, width: 640, content: <ul className="m-0 max-h-72 overflow-auto pl-4">{r.warnings.map((w) => <li key={w}>{w}</li>)}</ul> });
-      }
-      load();
-    } catch (e) {
-      if (e.data?.problems) {
-        modal.error({ title: e.data.detail, width: 620, content: <ul className="m-0 max-h-72 overflow-auto pl-4">{e.data.problems.map((p) => <li key={p}>{p}</li>)}</ul> });
-      } else message.error(e.message);
-    } finally {
-      setImporting(false);
-    }
-    return false; // antd не отправляет файл сам
-  };
 
   // Вставка шаблона (код, формула) в позицию курсора в тексте вопроса
   const insertText = (snippet) => {
@@ -267,13 +258,7 @@ export default function Questions() {
         title={`Вопросы (${questions.length})`}
         extra={
           <Space wrap>
-            <Dropdown menu={{ items: [{ key: "xlsx", label: "Шаблон Excel (.xlsx)" }, { key: "json", label: "Шаблон JSON" }],
-              onClick: ({ key }) => downloadFile(`/exams/questions/template/?type=${key}`, `questions_template.${key}`).catch((e) => message.error(e.message)) }}>
-              <Button icon={<DownloadOutlined />}>Шаблон файла</Button>
-            </Dropdown>
-            <Upload accept=".xlsx,.json" showUploadList={false} beforeUpload={importFile} disabled={locked}>
-              <Button icon={<UploadOutlined />} loading={importing} disabled={locked}>Загрузить из Excel / JSON</Button>
-            </Upload>
+            <Button icon={<DatabaseOutlined />} disabled={locked} onClick={() => setBankOpen(true)}>Собрать из базы</Button>
             <Button type="primary" icon={<PlusOutlined />} disabled={locked} onClick={() => openForm()}>
               Добавить вопрос
             </Button>
@@ -329,6 +314,8 @@ export default function Questions() {
         )}
       </Card>
 
+      {exam.use_variants && <SampleVariant sample={sample} title="Пример варианта: так студент увидит вопросы" />}
+      <BuildFromBank exam={exam} open={bankOpen} onClose={() => setBankOpen(false)} onBuilt={load} />
       <Variants exam={exam} locked={locked} questions={questions} onChanged={load} />
 
       <Modal

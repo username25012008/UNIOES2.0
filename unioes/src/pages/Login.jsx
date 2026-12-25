@@ -3,6 +3,7 @@ import { useNavigate } from "react-router";
 import { Form, Input, Checkbox, Button, Alert, ConfigProvider } from "antd";
 import gerb from "../assets/images/gerb.png";
 import { API_URL as BASE_API_URL } from "../api/client.js";
+import ForgotPassword from "../components/auth/ForgotPassword.jsx";
 
 const API_URL = `${BASE_API_URL}/auth`;
 
@@ -16,6 +17,7 @@ function Login() {
   const navigate = useNavigate();
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [forgot, setForgot] = useState(false);
 
   const onFinish = async ({ login, password, remember }) => {
     setError("");
@@ -126,9 +128,12 @@ function Login() {
                   <Input.Password placeholder="Введите пароль" />
                 </Form.Item>
 
-                <Form.Item name="remember" valuePropName="checked">
-                  <Checkbox>Запомнить меня</Checkbox>
-                </Form.Item>
+                <div className="mb-4 flex items-center justify-between">
+                  <Form.Item name="remember" valuePropName="checked" noStyle>
+                    <Checkbox>Запомнить меня</Checkbox>
+                  </Form.Item>
+                  <Button type="link" style={{ padding: 0 }} onClick={() => setForgot(true)}>Забыли пароль?</Button>
+                </div>
 
                 {error && (
                   <Alert
@@ -157,6 +162,8 @@ function Login() {
             </ConfigProvider>
           </div>
         </main>
+
+        <ForgotPassword open={forgot} onClose={() => setForgot(false)} />
 
         {/* Нижняя часть */}
         <footer className="text-center pb-5 text-sm text-[#858585]">
