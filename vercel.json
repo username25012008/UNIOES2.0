@@ -1,0 +1,27 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "services": {
+    "uniexam-backend": {
+      "root": "uniexam-backend",
+      "framework": "django"
+    },
+    "unioes": {
+      "root": "unioes",
+      "framework": "vite"
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/api/(.*)",
+      "destination": { "service": "uniexam-backend" }
+    },
+    {
+      "source": "/admin/(.*)",
+      "destination": { "service": "uniexam-backend" }
+    },
+    {
+      "source": "/(.*)",
+      "destination": { "service": "unioes" }
+    }
+  ]
+}
