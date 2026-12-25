@@ -48,6 +48,10 @@ class User(AbstractBaseUser, PermissionsMixin):
     notification_count = models.IntegerField(default=0)
     identity_verified = models.BooleanField(default=False)
 
+    # Привязка Telegram (бот присылает код восстановления пароля). Привязывается только по совпадению номера телефона
+    telegram_chat_id = models.BigIntegerField(null=True, blank=True, unique=True)
+    telegram_linked_at = models.DateTimeField(null=True, blank=True)
+
     is_active = models.BooleanField(default=True)
     is_staff = models.BooleanField(default=False)
 
@@ -76,3 +80,16 @@ class LoginLog(models.Model):
     class Meta:
         ordering = ["-created_at"]
         indexes = [models.Index(fields=["user", "-created_at"]), models.Index(fields=["ip"])]
+
+
+class PasswordResetCode(models.Model):
+    """Одноразовый код восстановления пароля. Хранится только отпечаток (HMAC), сам код есть лишь у студента в Telegram."""
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="reset_codes")
+    code_hash = models.CharField(max_length=64)
+    expires_at = models.DateTimeField()
+    attempts = models.PositiveSmallIntegerField(default=0)
+    used = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        indexes = [models.Index(fields=["user", "-created_at"])]

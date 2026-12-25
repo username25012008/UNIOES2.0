@@ -7,6 +7,7 @@ from . import views_appeals as ap
 from . import views_variants as vv
 from . import views_proctor as pv
 from . import views_roll as rv
+from . import views_bank as bk
 from .views import TeachingInfoView, ExamViewSet, GroupListView, QuestionViewSet, TeacherStatsView
 
 router = DefaultRouter()
@@ -25,6 +26,7 @@ urlpatterns = [
     path("exams/<int:exam_pk>/questions/<int:pk>/", question_detail),
     path("teacher/teaching/", TeachingInfoView.as_view()),
     path("admin/users/", ad.Users.as_view()),
+    path("admin/students/import/", ad.StudentsImport.as_view()),
     path("admin/users/<int:pk>/", ad.UserDetail.as_view()),
     path("admin/users/<int:pk>/reset-password/", ad.ResetPassword.as_view()),
     path("admin/subjects/", ad.Subjects.as_view()),
@@ -51,6 +53,15 @@ urlpatterns = [
     path("proctor/live-exams/", pv.ProctorLiveExams.as_view()),
     path("proctor/attempts/<int:pk>/extend/", pv.ProctorExtendAttempt.as_view()),
     path("proctor/exams/<int:pk>/extend/", pv.ProctorExtendExam.as_view()),
+    path("banks/", bk.Banks.as_view()),
+    path("banks/template/", vv.QuestionTemplate.as_view()),
+    path("banks/<int:pk>/", bk.BankDetail.as_view()),
+    path("banks/<int:pk>/questions/", bk.BankQuestions.as_view()),
+    path("banks/<int:pk>/questions/<int:qid>/", bk.BankQuestionDetail.as_view()),
+    path("banks/<int:pk>/import/", bk.BankImport.as_view()),
+    path("banks/<int:pk>/from-exam/<int:exam_pk>/", bk.BankFromExam.as_view()),
+    path("exams/<int:pk>/from-bank/", bk.ExamFromBank.as_view()),
+    path("exams/<int:pk>/sample-variant/", bk.ExamSample.as_view()),
     path("roll/exams/", rv.RollExams.as_view()),
     path("roll/exams/<int:pk>/", rv.RollSheet.as_view()),
     path("roll/exams/<int:pk>/codes/<int:group_id>/regenerate/", rv.RollRegenerateCode.as_view()),
@@ -59,6 +70,7 @@ urlpatterns = [
     path("student/appeals/", ap.StudentAppeals.as_view()),
     path("admin/appeals/", ap.AdminAppeals.as_view()),
     path("teacher/appeals/", ap.TeacherAppeals.as_view()),
+    path("teacher/grading/groups/", f.GradingGroups.as_view()),
     path("teacher/grading/", f.WrittenGrading.as_view()),
     path("teacher/results/", f.TeacherResults.as_view()),
     path("admin/audit/", f.AuditLogView.as_view()),

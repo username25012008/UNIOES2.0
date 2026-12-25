@@ -26,3 +26,13 @@ tar -xzf proctor_2026-12-24_0300.tar.gz        # вернёт proctor_data/
 
 ## Supabase как хостинг PostgreSQL
 Если база переезжает в Supabase, в `.env` меняются только `DB_HOST` (адрес pooler), `DB_PORT`, `DB_USER`, `DB_PASSWORD` и `DB_SSLMODE=require`. Подробнее будет в этапе 6.
+
+## Supabase
+
+Supabase сам делает ежедневные копии (Dashboard → Database → Backups; хранение зависит от тарифа). Свои копии:
+
+- **Вручную / по cron:** `BACKUP_DB_URL="postgresql://postgres.<ref>:<пароль>@aws-0-<регион>.pooler.supabase.com:5432/postgres" bash scripts/backup.sh`
+  (порт 5432, Session pooler; Transaction pooler на 6543 для `pg_dump` не подходит).
+- **GitHub Actions:** `.github/workflows/backup.yml` каждый день в 02:00 (Ташкент) кладёт дамп в артефакты на 14 дней. Добавьте секрет `SUPABASE_DB_URL` и держите репозиторий приватным.
+- **Восстановление:** `pg_restore --no-owner --no-acl -d "<строка подключения>" unioes_YYYY-MM-DD.backup` (версия клиента не ниже 17).
+- Снимки прокторинга лежат не в базе, их копируйте отдельно (`proctor_data/`).

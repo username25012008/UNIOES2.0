@@ -175,7 +175,7 @@ MAILERS = {
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": ("rest_framework_simplejwt.authentication.JWTAuthentication",),
     "DEFAULT_THROTTLE_CLASSES": ("rest_framework.throttling.ScopedRateThrottle",),
-    "DEFAULT_THROTTLE_RATES": {"login": "10/min", "refresh": "60/min"},
+    "DEFAULT_THROTTLE_RATES": {"login": "10/min", "refresh": "60/min", "reset": "10/min"},
     # Сколько прокси стоит перед приложением: иначе X-Forwarded-For подделывается и лимит обходится
     "NUM_PROXIES": int(os.environ.get("NUM_PROXIES", "0")),
     "EXCEPTION_HANDLER": "users.api.exception_handler",
@@ -266,3 +266,13 @@ LOGGING = {
     "loggers": {"django.request": {"level": "CRITICAL" if "test" in sys.argv else "WARNING"},
                 "django.server": {"level": "WARNING"}},
 }
+
+
+# ───── Telegram-бот: восстановление пароля ─────
+# Токен выдаёт @BotFather. Храните ТОЛЬКО в переменных окружения, в репозиторий не добавляйте.
+TELEGRAM_BOT_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN", "")
+TELEGRAM_BOT_USERNAME = os.environ.get("TELEGRAM_BOT_USERNAME", "").lstrip("@")
+TELEGRAM_WEBHOOK_SECRET = os.environ.get("TELEGRAM_WEBHOOK_SECRET", "")  # любая длинная случайная строка (A-Z a-z 0-9 _ -)
+PASSWORD_RESET_TTL_MIN = int(os.environ.get("PASSWORD_RESET_TTL_MIN", "10"))
+PASSWORD_RESET_MAX_TRIES = 5       # неверных кодов на один код
+PASSWORD_RESET_PER_HOUR = 5        # запросов кода в час на один ID

@@ -10,6 +10,9 @@ from django.utils import timezone
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from rest_framework.parsers import MultiPartParser
+
+from users.api import StrictJSONParser
 from users.permissions import IsAdminRole
 
 from .models import Appeal, Attempt, DeletionRequest, Group, Subject, TeachingAssignment, log
@@ -20,7 +23,8 @@ ROLES = ("student", "teacher", "observer", "admin")
 
 def _u(u):
     return {"id": u.id, "login": u.login, "full_name": u.full_name, "role": u.role,
-            "edu_group": u.edu_group, "is_active": u.is_active}
+            "edu_group": u.edu_group, "is_active": u.is_active,
+            "telegram": bool(u.telegram_chat_id), "has_phone": bool(u.phone_number)}
 
 
 class Users(APIView):
@@ -227,3 +231,28 @@ class DeletionRequests(APIView):
         else:
             log(request, "exam_deletion_decided", f"request:{r.id}", new=r.status)
         return Response({"status": r.status})
+
+class StudentsImport(APIView):
+    """Автоматическое добавление студентов из HEMIS: JSON с ответами /me (один объект или список), либо файл
+    .json / .csv / .xlsx. dry_run=true — только показать, что будет сделано. Повторный запуск обновляет профили."""
+    permission_classes = [IsAdminRole]
+    parser_classes = [StrictJSONParser, MultiPartParser]
+
+    def post(self, request):
+        from users import hemis
+        try:
+            f = request.FILES.get("file")
+            if f:
+                if f.size > 4 * 1024 * 1024:
+                    return Response({"detail": "Файл больше 4 МБ"}, status=400)
+                rows, dry = hemis.read_rows(f.name, f.read()), str(request.data.get("dry_run", "")).lower() in ("1", "true")
+            else:
+                d = request.data if isinstance(request.data, dict) else {}
+                rows, dry = hemis.as_list(d.get("students")), d.get("dry_run") is True
+            res = hemis.import_students(rows, apply=not dry)
+        except ValueError as e:
+            return Response({"detail": str(e)}, status=400)
+        res["dry_run"] = dry
+        if not dry:
+            log(request, "students_imported", "users", new=f"создано {res['created']}, обновлено {res['updated']}")
+        return Response(res)
