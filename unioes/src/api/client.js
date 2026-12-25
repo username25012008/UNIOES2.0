@@ -1,5 +1,7 @@
 // Единый клиент API: подставляет Bearer-токен, разбирает ошибки DRF.
-const API_URL = import.meta.env.VITE_API_URL || "http://127.0.0.1:8000/api";
+// Разработка: бэкенд на :8000. Сборка (Vercel и любой хостинг, где /api проксируется на бэкенд): тот же домен, путь /api.
+// Другой адрес API можно задать переменной VITE_API_URL при сборке.
+export const API_URL = import.meta.env.VITE_API_URL || (import.meta.env.PROD ? "/api" : "http://127.0.0.1:8000/api");
 
 const STORES = [localStorage, sessionStorage];
 

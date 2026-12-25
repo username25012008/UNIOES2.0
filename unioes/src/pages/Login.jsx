@@ -2,8 +2,9 @@ import { useState } from "react";
 import { useNavigate } from "react-router";
 import { Form, Input, Checkbox, Button, Alert, ConfigProvider } from "antd";
 import gerb from "../assets/images/gerb.png";
+import { API_URL as BASE_API_URL } from "../api/client.js";
 
-const API_URL = "http://127.0.0.1:8000/api/auth";
+const API_URL = `${BASE_API_URL}/auth`;
 
 const ROUTES = {
   student: "/student",

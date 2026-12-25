@@ -48,6 +48,11 @@ if not SECRET_KEY or "django-insecure" in SECRET_KEY or len(SECRET_KEY) < 32:
     SECRET_KEY = "dev-only-key-do-not-use-in-production-" + "x" * 30
 
 ALLOWED_HOSTS = [h for h in os.environ.get("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1").split(",") if h]
+# Vercel: платформа сама сообщает адреса развёртывания (без схемы); свой домен добавляйте в DJANGO_ALLOWED_HOSTS
+ON_VERCEL = bool(os.environ.get("VERCEL"))
+if ON_VERCEL:
+    ALLOWED_HOSTS += [h for h in (os.environ.get("VERCEL_URL"), os.environ.get("VERCEL_BRANCH_URL"),
+                                  os.environ.get("VERCEL_PROJECT_PRODUCTION_URL")) if h]
 
 
 # Application definition
@@ -107,9 +112,13 @@ if os.environ.get("DB_NAME"):  # PostgreSQL для продакшена
         "ENGINE": "django.db.backends.postgresql", "NAME": os.environ["DB_NAME"],
         "USER": os.environ.get("DB_USER", ""), "PASSWORD": os.environ.get("DB_PASSWORD", ""),
         "HOST": os.environ.get("DB_HOST", "localhost"), "PORT": os.environ.get("DB_PORT", "5432"),
-        "CONN_MAX_AGE": 60,
+        "CONN_MAX_AGE": 0 if os.environ.get("DB_POOLER") else 60,
         # для облачного PostgreSQL (Supabase и др.): DB_SSLMODE=require
         "OPTIONS": ({"sslmode": os.environ["DB_SSLMODE"]} if os.environ.get("DB_SSLMODE") else {})}}
+    if os.environ.get("DB_POOLER"):
+        # Пулер в режиме transaction (Supabase, порт 6543; нужен для serverless): без серверных курсоров и prepared statements
+        DATABASES["default"]["DISABLE_SERVER_SIDE_CURSORS"] = True
+        DATABASES["default"]["OPTIONS"]["prepare_threshold"] = None
 else:
     DATABASES = {"default": {"ENGINE": "django.db.backends.sqlite3", "NAME": BASE_DIR / "db.sqlite3"}}
 
@@ -208,11 +217,13 @@ EXAM_MAX_VIOLATIONS = int(os.environ.get("EXAM_MAX_VIOLATIONS", "3"))  # вых�
 
 # ───── Прокторинг ─────
 # За обратным прокси (nginx и т.п.) включите TRUST_PROXY_HEADERS=1, иначе в журнале будет адрес прокси.
-TRUST_PROXY_HEADERS = os.environ.get("TRUST_PROXY_HEADERS", "0") == "1"
+TRUST_PROXY_HEADERS = os.environ.get("TRUST_PROXY_HEADERS", "1" if ON_VERCEL else "0") == "1"
 PROXY_HOPS = int(os.environ.get("PROXY_HOPS", "1"))
 GEOIP_DB = os.environ.get("GEOIP_DB", "")  # необязательно: путь к GeoLite2-City.mmdb (pip install geoip2)
 # Снимки с камеры хранятся ВНЕ публичных папок и отдаются только наблюдателю/админу через API
-PROCTOR_ROOT = os.environ.get("PROCTOR_ROOT", str(BASE_DIR / "proctor_data"))
+# На Vercel файловая система только для чтения, кроме /tmp, а /tmp не общий между запросами и очищается:
+# снимки там не сохранятся. Для прокторинга на Vercel нужно внешнее хранилище (см. docs/VERCEL.md).
+PROCTOR_ROOT = os.environ.get("PROCTOR_ROOT", "/tmp/proctor_data" if ON_VERCEL else str(BASE_DIR / "proctor_data"))
 PROCTOR_RETENTION_DAYS = int(os.environ.get("PROCTOR_RETENTION_DAYS", "90"))  # python manage.py purge_proctoring
 PROCTOR_MAX_IMAGE_BYTES = 250_000
 PROCTOR_MAX_SNAPSHOTS = 400  # на одну попытку
@@ -239,7 +250,9 @@ SPECTACULAR_SETTINGS = {
 # ───── Логи ─────
 # Пишутся в консоль и в logs/uniexam.log (ротация 5 × 2 МБ). Уровень: LOG_LEVEL=DEBUG|INFO|WARNING
 LOG_DIR = Path(os.environ.get("LOG_DIR", BASE_DIR / "logs"))
-LOG_DIR.mkdir(parents=True, exist_ok=True)
+LOG_TO_FILE = not ON_VERCEL  # на Vercel логи читаются в панели проекта (stdout), писать файл некуда
+if LOG_TO_FILE:
+    LOG_DIR.mkdir(parents=True, exist_ok=True)
 LOGGING = {
     "version": 1,
     "disable_existing_loggers": False,
@@ -249,7 +262,7 @@ LOGGING = {
         "file": {"class": "logging.handlers.RotatingFileHandler", "filename": str(LOG_DIR / "uniexam.log"),
                  "maxBytes": 2_000_000, "backupCount": 5, "encoding": "utf-8", "formatter": "std"},
     },
-    "root": {"handlers": ["console", "file"], "level": os.environ.get("LOG_LEVEL", "INFO")},
+    "root": {"handlers": ["console", "file"] if LOG_TO_FILE else ["console"], "level": os.environ.get("LOG_LEVEL", "INFO")},
     "loggers": {"django.request": {"level": "CRITICAL" if "test" in sys.argv else "WARNING"},
                 "django.server": {"level": "WARNING"}},
 }

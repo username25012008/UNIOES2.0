@@ -1,27 +1,20 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "services": {
-    "uniexam-backend": {
+    "backend": {
       "root": "uniexam-backend",
       "framework": "django"
     },
-    "unioes": {
+    "frontend": {
       "root": "unioes",
-      "framework": "vite"
+      "framework": "vite",
+      "rewrites": [
+        { "source": "/(.*)", "destination": "/index.html" }
+      ]
     }
   },
   "rewrites": [
-    {
-      "source": "/api/(.*)",
-      "destination": { "service": "uniexam-backend" }
-    },
-    {
-      "source": "/admin/(.*)",
-      "destination": { "service": "uniexam-backend" }
-    },
-    {
-      "source": "/(.*)",
-      "destination": { "service": "unioes" }
-    }
+    { "source": "/api/(.*)", "destination": { "service": "backend" } },
+    { "source": "/(.*)", "destination": { "service": "frontend" } }
   ]
 }
