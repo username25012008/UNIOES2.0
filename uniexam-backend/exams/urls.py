@@ -6,6 +6,7 @@ from . import views_admin as ad
 from . import views_appeals as ap
 from . import views_variants as vv
 from . import views_proctor as pv
+from . import views_roll as rv
 from .views import TeachingInfoView, ExamViewSet, GroupListView, QuestionViewSet, TeacherStatsView
 
 router = DefaultRouter()
@@ -50,6 +51,9 @@ urlpatterns = [
     path("proctor/live-exams/", pv.ProctorLiveExams.as_view()),
     path("proctor/attempts/<int:pk>/extend/", pv.ProctorExtendAttempt.as_view()),
     path("proctor/exams/<int:pk>/extend/", pv.ProctorExtendExam.as_view()),
+    path("roll/exams/", rv.RollExams.as_view()),
+    path("roll/exams/<int:pk>/", rv.RollSheet.as_view()),
+    path("roll/exams/<int:pk>/codes/<int:group_id>/regenerate/", rv.RollRegenerateCode.as_view()),
     path("student/results/", f.StudentResults.as_view()),
     path("student/results/<int:pk>/", f.StudentResults.as_view()),
     path("student/appeals/", ap.StudentAppeals.as_view()),

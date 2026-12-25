@@ -93,6 +93,7 @@ export default function ExamForm() {
           proctoring: {
             log_ip: true, fullscreen: true, tab_switch: true, block_copy: true, face_verify: "off", face_strictness: "normal",
             snapshots: false, snapshot_interval: 60, detect_faces: false, strict: false, max_violations: null,
+            entry_code: false, roll_call: false,
           },
         }}
       >
@@ -204,6 +205,8 @@ export default function ExamForm() {
                 [["proctoring", "tab_switch"], "Следить за уходом со вкладки/окна"],
                 [["proctoring", "block_copy"], "Запретить копирование, вставку и печать"],
                 [["proctoring", "snapshots"], "Снимки с камеры во время экзамена"],
+                [["proctoring", "entry_code"], "Вход по коду (свой у каждой группы, код получает наблюдатель)"],
+                [["proctoring", "roll_call"], "Допуск только после переклички («присутствует»)"],
               ].map(([name, label]) => (
                 <div key={name.join(".")} className="flex items-center justify-between rounded-lg bg-slate-50 px-4 py-3">
                   <span>{label}</span>

@@ -53,16 +53,32 @@ function Exams() {
   const { message } = AntApp.useApp();
   const nav = useNavigate();
   const [check, setCheck] = useState(null); // экзамен, для которого открыта проверка перед стартом
+  const [ask, setAsk] = useState(null); // экзамен, для которого запрашиваем код входа
+  const [code, setCode] = useState("");
+  const [codeErr, setCodeErr] = useState("");
+  const entryCode = useRef("");
   if (!rows) return <Spin />;
   // Допуск решает сервер: он проверяет время, лицо и правила. Браузер лишь отправляет данные.
   const begin = async (e, extra = {}) => {
-    const r = await api(`/student/exams/${e.id}/start/`, { method: "POST", body: { client: deviceMeta(), ...extra } });
+    const r = await api(`/student/exams/${e.id}/start/`, { method: "POST", body: { client: deviceMeta(), ...extra, ...(entryCode.current ? { entry_code: entryCode.current } : {}) } });
     nav(`/student/attempt/${r.attempt_id}`);
   };
-  const start = async (e) => {
+  const go = async (e) => {
     if (e.state === "in_progress" || !e.proctoring?.any) {
       try { await begin(e); } catch (err) { message.error(err.message); }
     } else setCheck(e);
+  };
+  // Код входа нужен только для нового старта; возврат в начатый экзамен (после сбоя света) его не требует
+  const start = (e) => {
+    entryCode.current = "";
+    if (e.proctoring?.entry_code && e.state !== "in_progress") { setCode(""); setCodeErr(""); setAsk(e); } else go(e);
+  };
+  const confirmCode = () => {
+    if (code.trim().length < 4) return setCodeErr("Введите код, который назвал наблюдатель");
+    entryCode.current = code.trim();
+    const e = ask;
+    setAsk(null);
+    go(e);
   };
   return (
     <div className="space-y-3">
@@ -74,6 +90,8 @@ function Exams() {
             <p className="text-gray-500">{e.subject} · {e.teacher}</p>
             <div className="my-2 flex flex-wrap gap-2"><Tag color={EXAM_TYPE[e.exam_type].color}>{EXAM_TYPE[e.exam_type].label}</Tag><Tag>{e.questions} вопросов</Tag><Tag>{e.duration} мин</Tag></div>
             <p className="text-sm">{fmtDate(e.start_at)} — {fmtDate(e.end_at)}</p>
+            {e.proctoring?.entry_code && <p className="mt-1 text-sm text-blue-600">Нужен код входа от наблюдателя</p>}
+            {e.proctoring?.roll_call && <p className="mt-1 text-sm text-blue-600">Сначала отметьтесь на перекличке</p>}
             {e.proctoring?.camera && <p className="mt-1 text-sm text-orange-600">Нужна камера{e.proctoring.face_verify !== "off" ? " и фото в профиле" : ""}</p>}
             <Button className="mt-3" type="primary" disabled={!["available", "in_progress"].includes(e.state)} onClick={() => start(e)}>
               {e.state === "in_progress" ? "Продолжить" : e.retry ? "Пройти ещё раз" : "Начать экзамен"}
@@ -81,6 +99,12 @@ function Exams() {
           </Card>
         ))}
       </div>
+      <Modal title="Код входа в экзамен" open={!!ask} onCancel={() => setAsk(null)} onOk={confirmCode} okText="Продолжить" cancelText="Отмена">
+        <p className="mb-2 text-gray-600">Наблюдатель сообщит код вашей группы в аудитории.</p>
+        <Input autoFocus size="large" maxLength={10} value={code} status={codeErr ? "error" : ""} placeholder="Например: K7M2PQ"
+          onChange={(ev) => { setCode(ev.target.value.toUpperCase()); setCodeErr(""); }} onPressEnter={confirmCode} />
+        {codeErr && <div className="mt-1 text-sm text-red-500">{codeErr}</div>}
+      </Modal>
       <ProctorCheck exam={check} open={!!check} onCancel={() => setCheck(null)} onStart={(extra) => begin(check, extra)} />
     </div>
   );

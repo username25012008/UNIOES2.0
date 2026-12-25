@@ -430,3 +430,36 @@ class ProctorSnapshot(models.Model):
 def _drop_snapshot_file(sender, instance, **kwargs):
     if instance.image:
         instance.image.delete(save=False)
+
+
+# ───────── День экзамена: коды групп и журнал переклички ─────────
+class ExamGroupCode(models.Model):
+    """Код входа в экзамен для одной группы. Его получает наблюдатель и объявляет группе в аудитории."""
+    exam = models.ForeignKey(Exam, on_delete=models.CASCADE, related_name="group_codes")
+    group = models.ForeignKey(Group, on_delete=models.CASCADE, related_name="+")
+    code = models.CharField(max_length=8)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["exam", "group"], name="one_code_per_group_exam"),
+            models.UniqueConstraint(fields=["exam", "code"], name="unique_code_in_exam"),
+        ]
+
+
+class RollStatus(models.TextChoices):
+    PRESENT = "present", "Присутствует"
+    ABSENT = "absent", "Отсутствует"
+
+
+class RollCall(models.Model):
+    """Отметка на перекличке: одна на студента и экзамен."""
+    exam = models.ForeignKey(Exam, on_delete=models.CASCADE, related_name="roll_calls")
+    student = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="+")
+    status = models.CharField(max_length=8, choices=RollStatus.choices)
+    note = models.CharField(max_length=200, blank=True)
+    marked_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="+")
+    marked_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["exam", "student"], name="one_roll_per_student_exam")]

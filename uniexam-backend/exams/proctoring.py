@@ -38,8 +38,10 @@ DEFAULTS = {
     "detect_faces": False,      # события «нет лица» / «несколько лиц» (нужны снимки)
     "strict": False,            # без свежих снимков ответы не сохраняются (нужны снимки)
     "max_violations": None,     # лимит нарушений до автозавершения; None — общий лимит системы
+    "entry_code": False,        # вход по коду, у каждой группы свой (код видит наблюдатель)
+    "roll_call": False,         # начать экзамен может только тот, кого отметили на перекличке как «присутствует»
 }
-BOOLS = ("log_ip", "fullscreen", "tab_switch", "block_copy", "snapshots", "detect_faces", "strict")
+BOOLS = ("log_ip", "fullscreen", "tab_switch", "block_copy", "snapshots", "detect_faces", "strict", "entry_code", "roll_call")
 FACE_MODES = ("off", "flag", "block")
 STRICTNESS = ("normal", "strict")
 # порог «расстояния» face-api в браузере (меньше = похожее) и косинусной близости SFace на сервере (больше = похожее)

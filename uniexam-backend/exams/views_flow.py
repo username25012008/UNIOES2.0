@@ -16,6 +16,7 @@ from users.permissions import IsAdminRole, IsObserver, IsStudent, IsTeacherOrAdm
 
 from .credits import NOTE, apply as apply_credits, credited_ids
 from . import proctoring as pr
+from .entry import EntryError, check_entry_code, check_roll
 from .appeal_window import appeal_deadline
 from .variants import VariantError, questions_for_attempt, variant_for
 from .models import (COUNTED_EVENTS, LOGGED_EVENTS, Answer, Appeal, AppealStatus, Attempt, AttemptEvent,
@@ -187,6 +188,13 @@ class StartExam(APIView):
             return Response({"detail": "Экзамен сейчас недоступен"}, status=400)
         if not e.questions.exists():
             return Response({"detail": "В экзамене нет вопросов"}, status=400)
+        try:  # день экзамена: допуск по переклички и вход по коду группы (раньше проверки лица, чтобы не тратить её попытки)
+            if c["roll_call"]:
+                check_roll(e, request.user)
+            if c["entry_code"]:
+                check_entry_code(e, request.user, body.get("entry_code"))
+        except EntryError as ex:
+            return Response({"detail": ex.detail, "code": ex.code}, status=ex.status)
         if e.use_variants:
             try:
                 variant_for(e, request.user)  # личный набор вопросов фиксируется до начала попытки

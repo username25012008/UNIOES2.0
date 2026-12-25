@@ -14,6 +14,7 @@ export const MENU = {
   teacher: [
     { to: "/teacher/dashboard", label: "Главная", icon: <HomeOutlined /> },
     { to: "/teacher/exams", label: "Мои экзамены", icon: <FileTextOutlined /> },
+    { to: "/teacher/roll", label: "Перекличка", icon: <TeamOutlined /> },
     { to: "/teacher/grading", label: "Письменные работы", icon: <EditOutlined /> },
     { to: "/teacher/results", label: "Результаты", icon: <TrophyOutlined /> },
     { to: "/teacher/appeals", label: "Апелляции", icon: <MailOutlined /> },
@@ -25,8 +26,7 @@ export const MENU = {
     { to: "/admin/teaching", label: "Преподавание", icon: <FileTextOutlined /> },
     { to: "/admin/requests", label: "Запросы на удаление", icon: <MailOutlined /> },
     { to: "/admin/audit", label: "Журнал действий", icon: <EyeOutlined /> },
-    { to: "/admin/appeals", label: "Апелляции", icon: <MailOutlined /> },
-    { to: "/observer", label: "Прокторинг", icon: <EyeOutlined /> }
+    { to: "/admin/appeals", label: "Апелляции", icon: <MailOutlined /> }
   ],
 };
 

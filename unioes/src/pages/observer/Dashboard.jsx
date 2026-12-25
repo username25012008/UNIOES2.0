@@ -3,6 +3,7 @@ import { App, Card, Input, Segmented, Select, Statistic, Table, Tabs, Tag } from
 import { api } from "../../api/client.js";
 import { fmtDate } from "../../components/common/constants.js";
 import ProctorDetail, { ExtendForm } from "../../components/proctor/ProctorDetail.jsx";
+import RollCall from "../../components/proctor/RollCall.jsx";
 
 const RISK = { high: ["Высокий", "red"], medium: ["Средний", "orange"], low: ["Низкий", "green"] };
 const FACE = { none: ["—", "default"], verified: ["Совпало (сервер)", "green"], client_ok: ["Совпало (только браузер)", "gold"], review: ["Не проверено", "orange"], failed: ["Не совпало", "red"] };
@@ -106,6 +107,7 @@ export default function Observer() {
       )}
       <ExtendAll />
       <Tabs items={[
+        { key: "r", label: "Перекличка и коды", children: <RollCall /> },
         { key: "a", label: "Прокторинг", children: <Attempts /> },
         { key: "l", label: "Журнал входов", children: <Logins /> },
       ]} />

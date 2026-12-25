@@ -9,6 +9,7 @@ import Questions from "./Exam/Questions.jsx";
 import Grading from "./Grading.jsx";
 import Results from "./Results.jsx";
 import TeacherAppeals from "./Appeals.jsx";
+import RollCall from "../../components/proctor/RollCall.jsx";
 
 // Контейнер раздела /teacher/* — здесь вложенные маршруты учителя
 export default function TeacherDashboard() {
@@ -24,6 +25,7 @@ export default function TeacherDashboard() {
         <Route path="grading" element={<Grading />} />
         <Route path="results" element={<Results />} />
         <Route path="appeals" element={<TeacherAppeals />} />
+        <Route path="roll" element={<div className="space-y-3"><h1 className="text-xl font-semibold">Перекличка</h1><RollCall /></div>} />
         <Route path="profile" element={<Profile />} />
         <Route path="*" element={<Navigate to="/teacher" replace />} />
       </Routes>
