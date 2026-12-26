@@ -63,6 +63,8 @@ def map_student(p):
         "edu_faculty": (_name(p.get("faculty")) or "")[:100], "edu_level": _name(p.get("level"))[:30],
         "edu_speciality": _name(p.get("specialty"))[:150],
         "edu_semester_id": sem.get("id") if isinstance(sem, dict) and isinstance(sem.get("id"), int) else None,
+        # внутренний id студента в HEMIS (поле id ответа /me); в таблицах колонка id — это логин, её не берём
+        "person_id": p["id"] if isinstance(p.get("id"), int) and p.get("student_id_number") else None,
     }
 
 

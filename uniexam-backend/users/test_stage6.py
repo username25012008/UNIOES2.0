@@ -312,3 +312,29 @@ class PasswordResetTests(APITestCase):
         self.assertEqual(self.confirm(c, login="444444444444").status_code, 200)
         r = self.client.post("/api/auth/login/", {"login": "444444444444", "password": NEWPW}, format="json")
         self.assertEqual(r.status_code, 200)
+
+
+class HemisMeShapeTests(APITestCase):
+    """Ответ /me в реальной структуре HEMIS (значения вымышленные)."""
+    ME = {"success": True, "error": None, "code": 200, "data": {
+        "id": 901, "first_name": "ALI", "second_name": "VALIYEV", "third_name": "KARIMOVICH",
+        "full_name": "VALIYEV ALI KARIMOVICH", "short_name": "VALIYEV A. K.", "student_id_number": "100000000999",
+        "passport_pin": "00000000000000", "image": "https://example.test/a.jpg", "email": "", "phone": "+998901112233",
+        "gender": {"code": "11", "name": "Erkak"}, "specialty": {"id": "x", "code": "1", "name": "Dasturiy injiniring"},
+        "group": {"id": 7, "name": "SWE25-201", "educationLang": {"code": "12", "name": "Rus"}},
+        "faculty": {"id": 1, "name": "Muhandislik", "code": "1"}, "level": {"code": "12", "name": "2-kurs"},
+        "semester": {"id": 19, "code": "13", "name": "3-semestr"}, "address": "x", "hash": "h", "hash2": "h2"}}
+
+    def test_maps_all_needed_fields_and_skips_sensitive(self):
+        from users.hemis import map_student
+        d = map_student(self.ME)
+        self.assertEqual((d["login"], d["group"], d["edu_faculty"], d["edu_level"], d["edu_speciality"]),
+                         ("100000000999", "SWE25-201", "Muhandislik", "2-kurs", "Dasturiy injiniring"))
+        self.assertEqual((d["edu_semester_id"], d["person_id"], d["phone_number"], d["email"]), (19, 901, "+998901112233", None))
+        self.assertNotIn("passport_pin", str(d)); self.assertNotIn("address", d); self.assertNotIn("hash", d)
+
+    def test_import_saves_person_id(self):
+        from users.hemis import import_students
+        from users.models import User
+        self.assertEqual(import_students([self.ME])["created"], 1)
+        self.assertEqual(User.objects.get(login="100000000999").person_id, 901)
