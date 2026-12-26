@@ -253,14 +253,14 @@ LOG_DIR = Path(os.environ.get("LOG_DIR", BASE_DIR / "logs"))
 LOG_TO_FILE = not ON_VERCEL  # на Vercel логи читаются в панели проекта (stdout), писать файл некуда
 if LOG_TO_FILE:
     LOG_DIR.mkdir(parents=True, exist_ok=True)
+_FILE_HANDLER = {"class": "logging.handlers.RotatingFileHandler", "filename": str(LOG_DIR / "uniexam.log"),
+                 "maxBytes": 2_000_000, "backupCount": 5, "encoding": "utf-8", "formatter": "std"}
 LOGGING = {
     "version": 1,
     "disable_existing_loggers": False,
     "formatters": {"std": {"format": "%(asctime)s %(levelname)s %(name)s: %(message)s"}},
     "handlers": {
         "console": {"class": "logging.StreamHandler", "formatter": "std"},
-        "file": {"class": "logging.handlers.RotatingFileHandler", "filename": str(LOG_DIR / "uniexam.log"),
-                 "maxBytes": 2_000_000, "backupCount": 5, "encoding": "utf-8", "formatter": "std"},
     },
     "root": {"handlers": ["console", "file"] if LOG_TO_FILE else ["console"], "level": os.environ.get("LOG_LEVEL", "INFO")},
     "loggers": {"django.request": {"level": "CRITICAL" if "test" in sys.argv else "WARNING"},
@@ -276,3 +276,5 @@ TELEGRAM_WEBHOOK_SECRET = os.environ.get("TELEGRAM_WEBHOOK_SECRET", "")  # лю�
 PASSWORD_RESET_TTL_MIN = int(os.environ.get("PASSWORD_RESET_TTL_MIN", "10"))
 PASSWORD_RESET_MAX_TRIES = 5       # неверных кодов на один код
 PASSWORD_RESET_PER_HOUR = 5        # запросов кода в час на один ID
+if LOG_TO_FILE:
+    LOGGING["handlers"]["file"] = _FILE_HANDLER
