@@ -10,3 +10,6 @@ proctor_data/
 face_models/
 *.backup
 .env
+
+data.json
+*.backup
