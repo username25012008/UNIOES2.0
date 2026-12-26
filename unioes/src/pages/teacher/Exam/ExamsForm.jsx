@@ -122,6 +122,9 @@ export default function ExamForm() {
               </Form.Item>
             </Col>
           </Row>
+          <Form.Item label="Аудитория" name="room" extra="Экзамены одного предмета в одной аудитории и в одно время получают общих наблюдателей">
+            <Input maxLength={50} placeholder="Например: A-101" />
+          </Form.Item>
           <Form.Item label="Описание" name="description">
             <Input.TextArea rows={3} />
           </Form.Item>

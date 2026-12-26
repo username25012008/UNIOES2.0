@@ -49,6 +49,7 @@ class Exam(models.Model):
     )
     title = models.CharField(max_length=200)
     subject = models.CharField(max_length=150)
+    room = models.CharField(max_length=50, blank=True)  # аудитория/кабинет: по ней и времени группируются наблюдатели
     description = models.TextField(blank=True)
     exam_type = models.CharField(max_length=10, choices=ExamType.choices, default=ExamType.TEST)
     groups = models.ManyToManyField(Group, related_name="exams", blank=True)
@@ -491,3 +492,14 @@ class BankQuestion(models.Model):
 
     class Meta:
         ordering = ["id"]
+
+
+class ObserverAssignment(models.Model):
+    """Наблюдатель закреплён за экзаменом (а значит, за его группами). Назначается случайно или вручную."""
+    exam = models.ForeignKey(Exam, on_delete=models.CASCADE, related_name="observer_assignments")
+    observer = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="observer_assignments")
+    manual = models.BooleanField(default=False)  # назначено вручную: автораспределение такие не трогает
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["exam", "observer"], name="one_observer_per_exam")]

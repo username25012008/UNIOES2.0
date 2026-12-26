@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router";
-import { App, Button, Card, Dropdown, Input, Popconfirm, Segmented, Select, Space, Switch, Table, Tag } from "antd";
+import { App, Button, Card, Dropdown, Empty, Input, Pagination, Popconfirm, Segmented, Select, Space, Switch, Table, Tag } from "antd";
 import {
   PlusOutlined,
   MoreOutlined,
@@ -13,6 +13,7 @@ import {
 
 import { api } from "../../../api/client.js";
 import { EXAM_TYPE, STATUS, fmtDate } from "../../../components/common/constants.js";
+import Grouped from "../../../components/common/Grouped.jsx";
 
 const STATUS_FILTER = [
   { label: "Все", value: "" },
@@ -26,7 +27,7 @@ export default function MyExams() {
   const navigate = useNavigate();
   const { message, modal } = App.useApp();
   const [rows, setRows] = useState([]);
-  const [page, setPage] = useState({ current: 1, size: 10, total: 0 });
+  const [page, setPage] = useState({ current: 1, size: 50, total: 0 });
   const [loading, setLoading] = useState(true);
   const [status, setStatus] = useState("");
   const [examType, setExamType] = useState("");
@@ -95,7 +96,7 @@ export default function MyExams() {
         <div>
           <div className="font-semibold text-slate-900">{t}</div>
           {r.pending_deletion && <Tag color="red">Запрос на удаление отправлен админу</Tag>}
-          <div className="text-slate-500 text-sm">{r.subject}</div>
+          {r.room && <div className="text-slate-500 text-sm">Аудитория {r.room}</div>}
         </div>
       ),
     },
@@ -216,15 +217,14 @@ export default function MyExams() {
           />
         </Space>
 
-        <Table
-          rowKey="id"
-          loading={loading}
-          columns={columns}
-          dataSource={rows}
-          pagination={{ current: page.current, pageSize: page.size, total: page.total, hideOnSinglePage: true, showSizeChanger: false, onChange: (current) => setPage((p) => ({ ...p, current })) }}
-          locale={{ emptyText: "Экзаменов пока нет. Нажмите «Создать экзамен»." }}
-          scroll={{ x: true }}
-        />
+        <Grouped rows={rows} by={(r) => r.subject || "Без предмета"} openAll
+          empty={<Empty description={loading ? "Загрузка…" : "Экзаменов пока нет. Нажмите «Создать экзамен»."} />}>
+          {(data) => <Table rowKey="id" size="small" loading={loading} columns={columns} dataSource={data} pagination={false} scroll={{ x: true }} />}
+        </Grouped>
+        {page.total > page.size && (
+          <div className="mt-3 flex justify-end"><Pagination current={page.current} pageSize={page.size} total={page.total} showSizeChanger={false}
+            onChange={(current) => setPage((p) => ({ ...p, current }))} /></div>
+        )}
       </Card>
     </div>
   );

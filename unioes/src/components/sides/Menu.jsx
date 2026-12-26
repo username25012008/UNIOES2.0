@@ -25,6 +25,7 @@ export const MENU = {
     { to: "/admin/dashboard", label: "Главная", icon: <HomeOutlined /> },
     { to: "/admin/users", label: "Пользователи", icon: <TeamOutlined /> },
     { to: "/admin/teaching", label: "Преподавание", icon: <FileTextOutlined /> },
+    { to: "/admin/observers", label: "Наблюдатели", icon: <EyeOutlined /> },
     { to: "/admin/requests", label: "Запросы на удаление", icon: <MailOutlined /> },
     { to: "/admin/audit", label: "Журнал действий", icon: <EyeOutlined /> },
     { to: "/admin/appeals", label: "Апелляции", icon: <MailOutlined /> }

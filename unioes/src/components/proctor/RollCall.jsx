@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { App, Alert, Button, Card, Empty, Input, Popconfirm, Segmented, Select, Table, Tag, Typography } from "antd";
 import { api } from "../../api/client.js";
-import { fmtDate } from "../common/constants.js";
+import dayjs from "dayjs";
+import { groupOptions } from "../common/groupOptions.js";
 
 const ST = { present: ["Присутствует", "green"], absent: ["Отсутствует", "red"], "": ["Не отмечен", "default"] };
 
@@ -45,7 +46,7 @@ export default function RollCall() {
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
         <Select value={examId} onChange={(v) => { setExamId(v); setD(null); }} style={{ minWidth: 320 }}
-          options={exams.map((e) => ({ value: e.id, label: `${e.title} · ${fmtDate(e.start_at)} · ${e.groups.join(", ")}` }))} />
+          options={groupOptions(exams, (e) => dayjs(e.start_at).format("DD.MM.YYYY"), (e) => ({ value: e.id, label: `${dayjs(e.start_at).format("HH:mm")} · ${e.room ? `${e.room} · ` : ""}${e.title} · ${e.groups.join(", ")}` }))} />
         {d && <Tag color="blue">Всего {d.summary.total}</Tag>}
         {d && <Tag color="green">Присутствуют {d.summary.present}</Tag>}
         {d && <Tag color="red">Отсутствуют {d.summary.absent}</Tag>}

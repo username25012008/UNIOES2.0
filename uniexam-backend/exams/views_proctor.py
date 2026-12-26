@@ -17,6 +17,7 @@ from users.permissions import IsStudent, has_role
 from . import face
 from . import proctoring as pr
 from .models import Attempt, AttemptEvent, AttemptStatus, Exam, COUNTED_EVENTS, ProctorSnapshot, SERVER_EVENTS, log
+from .observers import can_see, scope
 from .views_flow import _mine, _open_for_saving, _remaining, _touch, paginate
 
 IsProctor = has_role(Role.OBSERVER, Role.ADMIN)  # снимки и IP студентов — только наблюдатель и админ (не преподаватель)
@@ -116,6 +117,7 @@ class ProctorAttempts(APIView):
               .filter(Q(face_status__in=["verified", "client_ok", "review", "failed"]) | Q(snapshots__isnull=False)
                       | Q(clients__isnull=False)).distinct()
               .annotate(n_snap=Count("snapshots", distinct=True), n_ip=Count("clients__ip", distinct=True)))
+        qs = scope(qs, request.user, "exam_id")
         if p.get("exam"):
             qs = qs.filter(exam_id=p["exam"]) if p["exam"].isdigit() else qs.none()
         if p.get("q"):
@@ -152,6 +154,12 @@ class ProctorAttempts(APIView):
         return out
 
 
+def _guard(request, exam):
+    from rest_framework.exceptions import PermissionDenied
+    if not can_see(request.user, exam):
+        raise PermissionDenied("Этот экзамен закреплён за другими наблюдателями")
+
+
 def _gaps(a, c, snaps):
     if not c["snapshots"]:
         return []
@@ -167,6 +175,7 @@ class ProctorAttemptDetail(APIView):
 
     def get(self, request, pk):
         a = get_object_or_404(Attempt.objects.select_related("student", "exam", "reviewed_by"), pk=pk)
+        _guard(request, a.exam)
         c = pr.cfg(a.exam)
         snaps = list(a.snapshots.all())
         events = list(a.events.all())
@@ -218,7 +227,8 @@ class ProctorReview(APIView):
     permission_classes = [IsProctor]
 
     def post(self, request, pk):
-        a = get_object_or_404(Attempt, pk=pk)
+        a = get_object_or_404(Attempt.objects.select_related("exam"), pk=pk)
+        _guard(request, a.exam)
         d = request.data if isinstance(request.data, dict) else {}
         decision, note = d.get("decision", ""), d.get("note", "")
         if decision not in ("", "ok", "suspicious") or not isinstance(note, str) or len(note) > 1000:
@@ -287,7 +297,8 @@ class ProctorExtendAttempt(APIView):
     permission_classes = [IsProctor]
 
     def post(self, request, pk):
-        a = get_object_or_404(Attempt, pk=pk)
+        a = get_object_or_404(Attempt.objects.select_related("exam"), pk=pk)
+        _guard(request, a.exam)
         m, reason, err = _extend_params(request)
         if err:
             return Response({"detail": err}, status=400)
@@ -306,6 +317,7 @@ class ProctorExtendExam(APIView):
 
     def post(self, request, pk):
         e = get_object_or_404(Exam, pk=pk)
+        _guard(request, e)
         m, reason, err = _extend_params(request)
         if err:
             return Response({"detail": err}, status=400)
@@ -319,6 +331,6 @@ class ProctorLiveExams(APIView):
     permission_classes = [IsProctor]
 
     def get(self, request):
-        rows = (Attempt.objects.filter(status=AttemptStatus.IN_PROGRESS).values("exam_id", "exam__title")
+        rows = (scope(Attempt.objects.filter(status=AttemptStatus.IN_PROGRESS), request.user, "exam_id").values("exam_id", "exam__title")
                 .annotate(n=Count("id")).order_by("exam__title"))
         return Response([{"id": r["exam_id"], "title": r["exam__title"], "in_progress": r["n"]} for r in rows])

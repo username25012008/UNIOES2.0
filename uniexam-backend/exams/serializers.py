@@ -124,7 +124,7 @@ class ExamSerializer(serializers.ModelSerializer):
     class Meta:
         model = Exam
         fields = [
-            "id", "title", "subject", "description", "exam_type",
+            "id", "title", "subject", "room", "description", "exam_type",
             "groups", "group_names", "teacher_name",
             "duration_minutes", "start_at", "end_at",
             "max_score", "passing_score",

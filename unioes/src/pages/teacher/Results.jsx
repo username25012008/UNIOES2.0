@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
-import { App, Button, Empty, Select, Table, Tag } from "antd";
+import { App, Button, Empty, Pagination, Select, Table, Tag } from "antd";
 import { api } from "../../api/client.js";
 import { fmtDate } from "../../components/common/constants.js";
+import Grouped from "../../components/common/Grouped.jsx";
 
 // Результаты студентов по экзаменам преподавателя
 export default function Results() {
@@ -10,7 +11,7 @@ export default function Results() {
   const [exam, setExam] = useState();
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
-  const size = 20;
+  const size = 100;
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -38,15 +39,17 @@ export default function Results() {
       </div>
       {sel && <p className="text-sm text-gray-500">{sel.results_published || sel.show_immediately ? "Студенты видят свои результаты." : "Результаты скрыты от студентов до публикации."}
         {avg.length > 0 && ` Средний результат на странице: ${Math.round(avg.reduce((s, r) => s + r.percent, 0) / avg.length)}%`}</p>}
-      <Table rowKey="id" loading={loading} dataSource={data.results} scroll={{ x: true }} locale={{ emptyText: <Empty description="Сданных работ пока нет" /> }}
-        pagination={{ current: page, pageSize: size, total: data.count, showSizeChanger: false, onChange: setPage }} columns={[
-          { title: "Студент", dataIndex: "student" }, { title: "ID", dataIndex: "login" }, { title: "Группа", dataIndex: "group" },
-          { title: "Экзамен", dataIndex: "exam" }, { title: "Сдано", dataIndex: "submitted_at", render: fmtDate },
+      <Grouped rows={data.results} by={(r) => ({ key: `${r.exam}|${r.group}`, label: `${r.exam} · ${r.group}` })} empty={<Empty description={loading ? "Загрузка…" : "Сданных работ пока нет"} />}>
+        {(rows) => <Table rowKey="id" size="small" loading={loading} dataSource={rows} scroll={{ x: true }} pagination={false} columns={[
+          { title: "Студент", dataIndex: "student" }, { title: "ID", dataIndex: "login" },
+          { title: "Сдано", dataIndex: "submitted_at", render: fmtDate },
           { title: "Балл", render: (_, r) => (r.score === null ? "—" : `${r.score} / ${r.max_score}`) },
           { title: "%", dataIndex: "percent", render: (v) => v ?? "—" },
           { title: "Выходы", dataIndex: "violations", render: (v) => (v ? <Tag color={v >= 3 ? "red" : "orange"}>{v}</Tag> : 0) },
           { title: "Итог", render: (_, r) => r.status === "waiting" ? <Tag color="orange">Ждёт проверки</Tag> : <Tag color={r.passed ? "green" : "red"}>{r.passed ? "Сдал" : "Не сдал"}</Tag> },
-          { title: "", dataIndex: "revised", render: (v) => v && <Tag color="purple">Пересмотрен</Tag> }]} />
+          { title: "", dataIndex: "revised", render: (v) => v && <Tag color="purple">Пересмотрен</Tag> }]} />}
+      </Grouped>
+      {data.count > size && <Pagination current={page} pageSize={size} total={data.count} showSizeChanger={false} onChange={setPage} />}
     </div>
   );
 }
