@@ -8,6 +8,7 @@ from . import views_variants as vv
 from . import views_proctor as pv
 from . import views_roll as rv
 from . import views_bank as bk
+from . import views_observers as vo
 from .views import TeachingInfoView, ExamViewSet, GroupListView, QuestionViewSet, TeacherStatsView
 
 router = DefaultRouter()
@@ -35,6 +36,10 @@ urlpatterns = [
     path("admin/assignments/", ad.Assignments.as_view()),
     path("admin/assignments/<int:pk>/", ad.Assignments.as_view()),
     path("admin/deletion-requests/", ad.DeletionRequests.as_view()),
+    path("admin/observer-plan/", vo.ObserverPlan.as_view()),
+    path("admin/observer-plan/auto/", vo.ObserverAuto.as_view()),
+    path("admin/observer-plan/flows/<str:fid>/", vo.ObserverFlow.as_view()),
+    path("observer/my-flows/", vo.MyFlows.as_view()),
     path("groups/", GroupListView.as_view()),
     path("teacher/stats/", TeacherStatsView.as_view()),
     path("student/exams/", f.StudentExams.as_view()),

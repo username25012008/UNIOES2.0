@@ -6,6 +6,7 @@ import { api, downloadFile, uploadFile } from "../../api/client.js";
 import RichText from "../../components/common/RichText.jsx";
 import QuestionFormModal from "../../components/bank/QuestionFormModal.jsx";
 import { DIFFICULTY, QUESTION_TYPE } from "../../components/common/constants.js";
+import Grouped from "../../components/common/Grouped.jsx";
 
 // Список баз вопросов преподавателя
 export function BankList() {
@@ -27,12 +28,12 @@ export function BankList() {
         <Button type="primary" icon={<PlusOutlined />} onClick={() => setOpen(true)}>Новая база</Button>
       </div>
       <p className="text-gray-500">В базе может быть сколько угодно вопросов: лимит баллов экзамена здесь не действует. Экзамен собирается из базы кнопкой «Собрать из базы» на странице вопросов экзамена.</p>
-      <Table rowKey="id" loading={!rows} dataSource={rows || []} locale={{ emptyText: <Empty description="Баз пока нет" /> }} scroll={{ x: true }}
+      <Grouped rows={rows || []} by={(r) => r.subject || "Без предмета"} openAll empty={<Empty description={rows ? "Баз пока нет" : "Загрузка…"} />}>{(data) => <Table rowKey="id" size="small" pagination={false} dataSource={data} scroll={{ x: true }}
         onRow={(r) => ({ onClick: () => nav(`/teacher/bank/${r.id}`), style: { cursor: "pointer" } })} columns={[
-          { title: "Название", dataIndex: "title" }, { title: "Предмет", dataIndex: "subject", render: (v) => v || "—" },
+          { title: "Название", dataIndex: "title" },
           { title: "Всего", dataIndex: "total" },
           { title: "По сложности", render: (_, r) => Object.entries(DIFFICULTY).map(([k, d]) => <Tag key={k} color={d.color}>{d.label}: {r.counts[k]}</Tag>) },
-        ]} />
+        ]} />}</Grouped>
       <Modal open={open} title="Новая база вопросов" onCancel={() => setOpen(false)} onOk={() => form.submit()} okText="Создать" cancelText="Отмена" destroyOnHidden forceRender>
         <Form form={form} layout="vertical" onFinish={create}>
           <Form.Item name="title" label="Название" rules={[{ required: true, message: "Введите название" }]}><Input maxLength={150} /></Form.Item>

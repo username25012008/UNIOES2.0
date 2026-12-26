@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Grouped from "../../components/common/Grouped.jsx";
 import Profile from "../Profile.jsx";
 import { Navigate, Route, Routes, useNavigate, useParams } from "react-router";
 import { App as AntApp, Alert, Button, Card, Checkbox, Dropdown, Empty, Form, Input, Modal, Progress, Radio, Select, Spin, Statistic, Table, Tag } from "antd";
@@ -84,10 +85,10 @@ function Exams() {
     <div className="space-y-3">
       <h1 className="text-xl font-semibold">Доступные экзамены</h1>
       {!rows.length && <Empty description="Для вашей группы нет опубликованных экзаменов" />}
-      <div className="grid gap-3 md:grid-cols-2">
-        {rows.map((e) => (
+      <Grouped rows={rows} openAll by={(e) => e.subject}>{(list) => <div className="grid gap-3 md:grid-cols-2">
+        {list.map((e) => (
           <Card key={e.id} title={e.title} extra={<Tag color={STATE[e.state][1]}>{STATE[e.state][0]}</Tag>}>
-            <p className="text-gray-500">{e.subject} · {e.teacher}</p>
+            <p className="text-gray-500">{e.teacher}{e.room ? ` · аудитория ${e.room}` : ""}</p>
             <div className="my-2 flex flex-wrap gap-2"><Tag color={EXAM_TYPE[e.exam_type].color}>{EXAM_TYPE[e.exam_type].label}</Tag><Tag>{e.questions} вопросов</Tag><Tag>{e.duration} мин</Tag></div>
             <p className="text-sm">{fmtDate(e.start_at)} — {fmtDate(e.end_at)}</p>
             {e.proctoring?.entry_code && <p className="mt-1 text-sm text-blue-600">Нужен код входа от наблюдателя</p>}
@@ -98,7 +99,7 @@ function Exams() {
             </Button>
           </Card>
         ))}
-      </div>
+      </div>}</Grouped>
       <Modal title="Код входа в экзамен" open={!!ask} onCancel={() => setAsk(null)} onOk={confirmCode} okText="Продолжить" cancelText="Отмена">
         <p className="mb-2 text-gray-600">Наблюдатель сообщит код вашей группы в аудитории.</p>
         <Input autoFocus size="large" maxLength={10} value={code} status={codeErr ? "error" : ""} placeholder="Например: K7M2PQ"
@@ -377,14 +378,14 @@ function Results() {
   return (
     <div className="space-y-3">
       <h1 className="text-xl font-semibold">Мои результаты</h1>
-      <Table rowKey="id" dataSource={rows} locale={{ emptyText: <Empty description="Результатов пока нет" /> }} scroll={{ x: true }} columns={[
-        { title: "Экзамен", dataIndex: "exam_title" }, { title: "Предмет", dataIndex: "subject" },
+      <Grouped rows={rows} by={(r) => r.subject} empty={<Empty description="Результатов пока нет" />}>{(data) => <Table rowKey="id" size="small" pagination={false} dataSource={data} scroll={{ x: true }} columns={[
+        { title: "Экзамен", dataIndex: "exam_title" },
         { title: "Дата", dataIndex: "date", render: fmtDate },
         { title: "Балл", render: (_, r) => (r.score === null ? "—" : `${r.score} / ${r.max_score}`) },
         { title: "%", dataIndex: "percent", render: (v) => v ?? "—" }, { title: "Оценка", dataIndex: "grade", render: (v) => v ?? "—" },
         { title: "Статус", dataIndex: "status", render: (s, r) => (r.hidden ? <Tag color="blue">Ожидает публикации</Tag> : <Tag color={ATT[s][1]}>{ATT[s][0]}</Tag>) },
         { title: "", render: (_, r) => <div className="flex gap-2"><Button size="small" onClick={() => show(r)}>Подробнее</Button><Button size="small" disabled={r.appealed || !r.allow_appeals || appealClosed(r)} onClick={() => startAppeal(r)}>{r.appealed ? "Апелляция подана" : "Апелляция"}</Button>{r.allow_appeals && !r.appealed && r.appeal_until && <Tag color={appealClosed(r) ? "default" : "orange"}>{appealClosed(r) ? "Срок истёк" : `До ${new Date(r.appeal_until).toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" })}`}</Tag>}</div> },
-      ]} />
+      ]} />}</Grouped>
       <Modal open={!!open} footer={null} width={720} onCancel={() => { setOpen(null); setDetail(null); }} title={open?.exam_title}>
         {!detail ? <Spin /> : detail.hidden ? <Alert message="Результат будет доступен после публикации преподавателем" type="info" /> : detail.status !== "final" ? <Alert message="Ожидает проверки преподавателем" type="warning" /> : <>
           {detail.original_score !== null && <Alert className="mb-2" type="info" message={`Результат пересмотрен по апелляции. Первоначальный балл: ${detail.original_score}`} />}
@@ -403,12 +404,12 @@ function Appeals() {
   return (
     <div className="space-y-3">
       <h1 className="text-xl font-semibold">Мои апелляции</h1>
-      <Table rowKey="id" dataSource={rows} locale={{ emptyText: <Empty description="Вы ещё не подавали апелляций" /> }} scroll={{ x: true }} columns={[
-        { title: "Экзамен", dataIndex: "exam" }, { title: "Вопросы", dataIndex: "questions", render: (v) => (v?.length ? v.map((n) => `№${n}`).join(", ") : "весь экзамен") },
+      <Grouped rows={rows} by={(r) => r.exam} empty={<Empty description="Вы ещё не подавали апелляций" />}>{(data) => <Table rowKey="id" size="small" pagination={false} dataSource={data} scroll={{ x: true }} columns={[
+        { title: "Вопросы", dataIndex: "questions", render: (v) => (v?.length ? v.map((n) => `№${n}`).join(", ") : "весь экзамен") },
         { title: "Категория", dataIndex: "category", render: (c) => CATS.find(([k]) => k === c)?.[1] || c },
         { title: "Причина", dataIndex: "text" }, { title: "Подана", dataIndex: "created_at", render: fmtDate },
         { title: "Статус", dataIndex: "status", render: (s) => <Tag color={APPEAL[s][1]}>{APPEAL[s][0]}</Tag> },
-        { title: "Решение", dataIndex: "decision", render: (v) => v || "—" }]} />
+        { title: "Решение", dataIndex: "decision", render: (v) => v || "—" }]} />}</Grouped>
     </div>
   );
 }

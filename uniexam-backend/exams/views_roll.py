@@ -11,6 +11,7 @@ from users.models import Role, User
 from users.permissions import has_role
 
 from .entry import ensure_codes, regenerate
+from .observers import can_see, scope
 from .models import Exam, ExamStatus, RollCall, RollStatus, Attempt, log
 
 CanRoll = has_role(Role.OBSERVER, Role.ADMIN, Role.TEACHER)
@@ -22,6 +23,9 @@ def _exam_for(user, pk):
     if user.role == Role.TEACHER and e.teacher_id != user.id:
         from rest_framework.exceptions import PermissionDenied
         raise PermissionDenied("Это не ваш экзамен")
+    if not can_see(user, e):
+        from rest_framework.exceptions import PermissionDenied
+        raise PermissionDenied("Этот экзамен закреплён за другими наблюдателями")
     return e
 
 
@@ -46,8 +50,8 @@ class RollExams(APIView):
         qs = Exam.objects.filter(status=ExamStatus.PUBLISHED, end_at__gte=now, start_at__lt=day + timedelta(days=2))
         if request.user.role == Role.TEACHER:
             qs = qs.filter(teacher=request.user)
-        qs = qs.prefetch_related("groups").order_by("start_at")
-        return Response([{"id": e.id, "title": e.title, "subject": e.subject, "start_at": e.start_at, "end_at": e.end_at,
+        qs = scope(qs, request.user).prefetch_related("groups").order_by("start_at")
+        return Response([{"id": e.id, "title": e.title, "subject": e.subject, "room": e.room, "start_at": e.start_at, "end_at": e.end_at,
                           "groups": [g.name for g in e.groups.all()]} for e in qs])
 
 

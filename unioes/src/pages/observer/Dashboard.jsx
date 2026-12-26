@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
-import { App, Card, Input, Segmented, Select, Statistic, Table, Tabs, Tag } from "antd";
+import { App, Card, Empty, Input, Segmented, Select, Statistic, Table, Tabs, Tag } from "antd";
+import dayjs from "dayjs";
+import Grouped from "../../components/common/Grouped.jsx";
 import { api } from "../../api/client.js";
 import { fmtDate } from "../../components/common/constants.js";
 import ProctorDetail, { ExtendForm } from "../../components/proctor/ProctorDetail.jsx";
@@ -31,18 +33,17 @@ function Attempts() {
         <Select allowClear placeholder="Решение" value={review} onChange={setReview} style={{ width: 200 }}
           options={[{ value: "pending", label: "Не просмотрено" }, { value: "ok", label: "Нарушений нет" }, { value: "suspicious", label: "Подозрительно" }]} />
       </div>
-      <Table rowKey="id" size="small" loading={!rows} dataSource={rows || []} scroll={{ x: 900 }}
+      <Grouped rows={rows} by={(r) => r.exam} empty={rows ? <Empty description="Попыток нет" /> : null}>{(data) => <Table rowKey="id" size="small" pagination={false} dataSource={data} scroll={{ x: 900 }}
         onRow={(r) => ({ onClick: () => setOpen(r.id), style: { cursor: "pointer" } })}
         columns={[
           { title: "Студент", render: (_, r) => <div>{r.student}<div className="text-xs text-gray-500">{r.login} · {r.group}</div></div> },
-          { title: "Экзамен", dataIndex: "exam" },
           { title: "Начало", dataIndex: "started_at", render: fmtDate },
           { title: "Риск", dataIndex: "risk", render: (v) => <Tag color={RISK[v][1]}>{RISK[v][0]}</Tag> },
           { title: "Лицо", dataIndex: "face_status", render: (v) => <Tag color={FACE[v]?.[1]}>{FACE[v]?.[0] || v}</Tag> },
           { title: "Сигналы", dataIndex: "flags", render: (f) => f.length ? f.map((x) => <Tag key={x}>{x}</Tag>) : "—" },
           { title: "Снимков", dataIndex: "snapshots", width: 90 },
           { title: "Решение", dataIndex: "review", render: (v) => <Tag color={REVIEW[v][1]}>{REVIEW[v][0]}</Tag> },
-        ]} />
+        ]} />}</Grouped>
       <ProctorDetail attemptId={open} onClose={() => { setOpen(null); load(); }} />
     </div>
   );
@@ -71,6 +72,28 @@ function Logins() {
         { title: "Браузер", dataIndex: "agent" },
       ]} />
     </div>
+  );
+}
+
+// Мои смены: где и с кем я наблюдаю (назначает администратор)
+function MyFlows() {
+  const [rows, setRows] = useState(null);
+  useEffect(() => { api("/observer/my-flows/").then(setRows).catch(() => setRows([])); }, []);
+  if (!rows) return null;
+  return (
+    <Grouped rows={rows} openAll by={(f) => ({ key: dayjs(f.start_at).format("YYYY-MM-DD"), label: dayjs(f.start_at).format("DD.MM.YYYY") })}
+      empty={<Empty description="За вами пока ничего не закреплено. Если назначений нет, вам доступны все экзамены." />}>
+      {(flows) => (
+        <div className="grid gap-3 md:grid-cols-2">
+          {flows.map((f) => (
+            <Card key={f.id} size="small" title={f.subject} extra={<span>{fmtDate(f.start_at).slice(11)}–{fmtDate(f.end_at).slice(11)} {f.room && <Tag color="geekblue">{f.room}</Tag>}</span>}>
+              <div className="mb-1 flex flex-wrap gap-1">{f.groups.map((g) => <Tag key={g}>{g}</Tag>)}</div>
+              <div className="text-sm text-gray-500">Наблюдатели: {f.observers.map((o) => o.name).join(", ")}</div>
+            </Card>
+          ))}
+        </div>
+      )}
+    </Grouped>
   );
 }
 
@@ -106,7 +129,8 @@ export default function Observer() {
         </div>
       )}
       <ExtendAll />
-      <Tabs items={[
+      <Tabs defaultActiveKey="r" items={[
+        { key: "m", label: "Мои смены", children: <MyFlows /> },
         { key: "r", label: "Перекличка и коды", children: <RollCall /> },
         { key: "a", label: "Прокторинг", children: <Attempts /> },
         { key: "l", label: "Журнал входов", children: <Logins /> },

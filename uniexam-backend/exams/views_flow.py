@@ -155,7 +155,7 @@ class StudentExams(APIView):
                 st = "completed"
             else:
                 st = "upcoming" if now < e.start_at else "closed" if now > e.end_at else "available"
-            out.append({"id": e.id, "title": e.title, "subject": e.subject, "exam_type": e.exam_type,
+            out.append({"id": e.id, "title": e.title, "subject": e.subject, "room": e.room, "exam_type": e.exam_type,
                         "teacher": e.teacher.full_name, "duration": e.duration_minutes,
                         "questions": sum(e.variant_config.values()) if e.use_variants else e.q_count,
                         "start_at": e.start_at, "end_at": e.end_at, "state": st, "retry": retry,
@@ -602,8 +602,10 @@ class ObserverOverview(APIView):
     def get(self, request):
         finalize_expired()
         now = timezone.now()
+        from .observers import scope
+        me, att = request.user, Attempt.objects
         return Response({
-            "active_exams": Exam.objects.filter(status="published", start_at__lte=now, end_at__gte=now).count(),
-            "in_progress": Attempt.objects.filter(status="in_progress").count(),
-            "submitted": Attempt.objects.exclude(status="in_progress").count(),
+            "active_exams": scope(Exam.objects.filter(status="published", start_at__lte=now, end_at__gte=now), me).count(),
+            "in_progress": scope(att.filter(status="in_progress"), me, "exam_id").count(),
+            "submitted": scope(att.exclude(status="in_progress"), me, "exam_id").count(),
             "appeals_open": Appeal.objects.filter(status__in=["submitted", "review", "teacher_done"]).count()})

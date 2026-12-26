@@ -3,6 +3,7 @@ import { App, Button, Card, Empty, Input, InputNumber, Modal, Segmented, Spin, T
 import { ArrowLeftOutlined, TeamOutlined } from "@ant-design/icons";
 import { api } from "../../api/client.js";
 import { fmtDate } from "../../components/common/constants.js";
+import Grouped from "../../components/common/Grouped.jsx";
 
 // Письменные работы: сначала группы преподавателя, затем сдавшие из выбранной группы, затем проверка работы
 export default function Grading() {
@@ -88,11 +89,11 @@ export default function Grading() {
         <Segmented value={tab} onChange={(v) => { setTab(v); setRows(null); }} options={[{ value: "waiting", label: "Ждут проверки" }, { value: "final", label: "Проверенные" }]} />
         <Input.Search allowClear placeholder="Поиск по студенту" onSearch={setQ} style={{ width: 220 }} />
       </div>
-      <Table rowKey="id" loading={!rows} dataSource={shown} scroll={{ x: true }} locale={{ emptyText: <Empty description={tab === "waiting" ? "Нет работ на проверку" : "Проверенных работ нет"} /> }} columns={[
-        { title: "Студент", dataIndex: "student" }, { title: "Экзамен", dataIndex: "exam" },
+      <Grouped rows={rows ? shown : []} by={(r) => r.exam} openAll empty={<Empty description={!rows ? "Загрузка…" : tab === "waiting" ? "Нет работ на проверку" : "Проверенных работ нет"} />}>{(data) => <Table rowKey="id" size="small" pagination={false} dataSource={data} scroll={{ x: true }} columns={[
+        { title: "Студент", dataIndex: "student" },
         { title: "Сдано", dataIndex: "submitted_at", render: fmtDate },
         ...(tab === "final" ? [{ title: "Балл", render: (_, r) => `${r.score ?? "—"} / ${r.max_score}` }] : []),
-        { title: "", render: (_, r) => <Button type={tab === "waiting" ? "primary" : "default"} size="small" onClick={() => open(r)}>{tab === "waiting" ? "Проверить" : "Посмотреть"}</Button> }]} />
+        { title: "", render: (_, r) => <Button type={tab === "waiting" ? "primary" : "default"} size="small" onClick={() => open(r)}>{tab === "waiting" ? "Проверить" : "Посмотреть"}</Button> }]} />}</Grouped>
       <Modal open={!!cur} width={760} title={cur && `${cur.student} — ${cur.exam}`} onCancel={() => setCur(null)}
         okText="Завершить проверку" cancelText="Закрыть" onOk={submit} confirmLoading={busy} okButtonProps={{ style: readOnly ? { display: "none" } : undefined }}>
         {cur?.answers.map((a, k) => (

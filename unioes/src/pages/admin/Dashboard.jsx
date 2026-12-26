@@ -7,6 +7,8 @@ import { fmtDate } from "../../components/common/constants.js";
 import AppealCard from "../../components/common/AppealCard.jsx";
 import StudentsImport from "../../components/admin/StudentsImport.jsx";
 import { APPEAL_STATUS } from "../../components/common/constants.js";
+import Grouped from "../../components/common/Grouped.jsx";
+import ObserversPlan from "./ObserversPlan.jsx";
 
 const ROLE = { student: "Студент", teacher: "Преподаватель", observer: "Наблюдатель", admin: "Администратор" };
 
@@ -17,6 +19,10 @@ function useList(path) {
   useEffect(() => { load(); }, [load]);
   return [rows, load];
 }
+const ROLE_ORDER = { admin: ["0", "Администраторы"], teacher: ["1", "Преподаватели"], observer: ["2", "Наблюдатели"] };
+const userGroup = (u) => (u.role === "student"
+  ? { key: `3|${u.edu_group || "~"}`, label: `Студенты · ${u.edu_group || "без группы"}` }
+  : { key: ROLE_ORDER[u.role][0], label: ROLE_ORDER[u.role][1] });
 const opts = (rows, label = "name") => (rows || []).map((r) => ({ value: r.id, label: r[label] }));
 
 /* Пользователи: создание, группа студента, активация */
@@ -52,7 +58,7 @@ function Users() {
           <Button type="primary" onClick={() => setOpen(true)}>Создать пользователя</Button>
         </div>
       </div>
-      <Table rowKey="id" dataSource={rows} scroll={{ x: true }} locale={{ emptyText: <Empty /> }} columns={[
+      <Grouped rows={rows} by={userGroup}>{(data) => <Table rowKey="id" size="small" pagination={false} dataSource={data} scroll={{ x: true }} columns={[
         { title: "ID", dataIndex: "login" }, { title: "ФИО", dataIndex: "full_name" },
         { title: "Роль", dataIndex: "role", render: (v) => <Tag>{ROLE[v]}</Tag> },
         { title: "Группа", render: (_, u) => u.role === "student"
@@ -60,7 +66,7 @@ function Users() {
               options={(groups || []).map((g) => ({ value: g.name, label: g.name }))} onChange={(v) => patch(u, { edu_group: v || "" })} /> : "—" },
         { title: "Telegram", render: (_, u) => (u.telegram ? <Tag color="green">привязан</Tag> : <Tag color={u.has_phone ? "default" : "red"}>{u.has_phone ? "не привязан" : "нет телефона"}</Tag>) },
         { title: "Активен", render: (_, u) => <Switch checked={u.is_active} onChange={(v) => patch(u, { is_active: v })} /> },
-        { title: "", render: (_, u) => <div className="flex gap-2"><Button size="small" onClick={() => { setEdit(u); editForm.setFieldsValue({ full_name: u.full_name, role: u.role }); }}>Изменить</Button><Button size="small" onClick={() => setPwUser(u)}>Сбросить пароль</Button></div> }]} />
+        { title: "", render: (_, u) => <div className="flex gap-2"><Button size="small" onClick={() => { setEdit(u); editForm.setFieldsValue({ full_name: u.full_name, role: u.role }); }}>Изменить</Button><Button size="small" onClick={() => setPwUser(u)}>Сбросить пароль</Button></div> }]} />}</Grouped>
       <StudentsImport open={importOpen} onClose={() => setImportOpen(false)} onDone={load} />
       <Modal open={!!edit} title="Изменить пользователя" onCancel={() => setEdit(null)} onOk={() => editForm.submit()} okText="Сохранить" cancelText="Отмена">
         <Form form={editForm} layout="vertical" onFinish={saveEdit}>
@@ -87,6 +93,10 @@ function Users() {
   );
 }
 
+const bySubject = (rs) => Object.values(rs.reduce((m, a) => { (m[a.subject] ||= { subject: a.subject, items: [] }).items.push(a); return m; }, {}))
+  .map((s) => ({ ...s, items: s.items.sort((x, y) => x.group.localeCompare(y.group, "ru", { numeric: true })) }))
+  .sort((x, y) => x.subject.localeCompare(y.subject, "ru"));
+
 /* Преподавание: предметы, группы и кто что ведёт */
 function Teaching() {
   const { message } = AntApp.useApp();
@@ -97,9 +107,12 @@ function Teaching() {
   const [form] = Form.useForm();
   const [subj, setSubj] = useState("");
   const [grp, setGrp] = useState("");
+  const [find, setFind] = useState("");
   const run = async (fn, ok, reload) => { try { await fn(); if (ok) message.success(ok); reload(); } catch (e) { message.error(e.message); } };
 
   if (!subjects || !groups || !teachers || !asg) return <Spin />;
+  const f = find.trim().toLowerCase();
+  const shownAsg = f ? asg.filter((a) => a.teacher.toLowerCase().includes(f) || a.subject.toLowerCase().includes(f)) : asg;
   return (
     <div className="space-y-4">
       <h1 className="text-xl font-semibold">Преподавание</h1>
@@ -123,9 +136,17 @@ function Teaching() {
           <Button type="primary" htmlType="submit">Назначить</Button>
         </Form>
         <p className="mt-2 text-xs text-gray-500">Выбранные предметы и группы сочетаются все со всеми: например, 2 предмета × 3 группы = 6 назначений.</p>
-        <Table className="mt-3" size="small" rowKey="id" dataSource={asg} pagination={{ pageSize: 8 }} scroll={{ x: true }} locale={{ emptyText: <Empty description="Назначений нет" /> }} columns={[
-          { title: "Преподаватель", dataIndex: "teacher" }, { title: "Предмет", dataIndex: "subject" }, { title: "Группа", dataIndex: "group" },
-          { title: "", render: (_, a) => <Popconfirm title="Снять назначение?" onConfirm={() => run(() => api(`/admin/assignments/${a.id}/`, { method: "DELETE" }), null, loadA)}><Button size="small" danger>Снять</Button></Popconfirm> }]} />
+        <div className="mt-3">
+          <Input.Search allowClear placeholder="Найти преподавателя или предмет" style={{ width: 300 }} className="mb-2" onSearch={setFind} />
+          <Grouped rows={shownAsg} by={(a) => a.teacher} empty={<Empty description="Назначений нет" />}
+            title={(label, rs) => <span className="font-medium">{label} <Tag className="ml-2">{new Set(rs.map((x) => x.subject)).size} предм. · {rs.length} групп</Tag></span>}>
+            {(rs) => <Table size="small" rowKey="subject" pagination={false} showHeader={false} dataSource={bySubject(rs)} columns={[
+              { dataIndex: "subject", width: "40%", render: (v) => <b>{v}</b> },
+              { render: (_, s) => <div className="flex flex-wrap gap-1">{s.items.map((a) => (
+                <Popconfirm key={a.id} title={`Снять группу ${a.group}?`} onConfirm={() => run(() => api(`/admin/assignments/${a.id}/`, { method: "DELETE" }), null, loadA)}>
+                  <Tag color="blue" closable onClose={(e) => e.preventDefault()}>{a.group}</Tag></Popconfirm>))}</div> }]} />}
+          </Grouped>
+        </div>
       </Card>
       <p className="text-sm text-gray-500">Студентов в группу назначают в разделе «Пользователи». Преподаватель увидит при создании экзамена только свои предметы и группы.</p>
     </div>
@@ -147,11 +168,11 @@ function Requests() {
   return (
     <div className="space-y-3">
       <h1 className="text-xl font-semibold">Запросы на удаление экзаменов</h1>
-      <Table rowKey="id" dataSource={rows} scroll={{ x: true }} locale={{ emptyText: <Empty description="Запросов нет" /> }} columns={[
-        { title: "Экзамен", dataIndex: "exam" }, { title: "Преподаватель", dataIndex: "teacher" },
+      <Grouped rows={rows} by={(r) => r.teacher} empty={<Empty description="Запросов нет" />}>{(data) => <Table rowKey="id" size="small" pagination={false} dataSource={data} scroll={{ x: true }} columns={[
+        { title: "Экзамен", dataIndex: "exam" },
         { title: "Работ студентов", dataIndex: "attempts", render: (v) => v ?? "—" }, { title: "Дата", dataIndex: "created_at", render: fmtDate },
         { title: "Статус", dataIndex: "status", render: (s) => <Tag color={ST[s][1]}>{ST[s][0]}</Tag> },
-        { title: "", render: (_, r) => r.status === "pending" && <div className="flex gap-2"><Button size="small" danger onClick={() => decide(r, true)}>Разрешить</Button><Button size="small" onClick={() => decide(r, false)}>Отклонить</Button></div> }]} />
+        { title: "", render: (_, r) => r.status === "pending" && <div className="flex gap-2"><Button size="small" danger onClick={() => decide(r, true)}>Разрешить</Button><Button size="small" onClick={() => decide(r, false)}>Отклонить</Button></div> }]} />}</Grouped>
     </div>
   );
 }
@@ -178,11 +199,11 @@ function AppealsAdmin() {
       <h1 className="text-xl font-semibold">Апелляции</h1>
       <Select value={status} style={{ width: 280 }} onChange={setStatus} options={[{ value: "todo", label: "Требуют моего действия" },
         ...Object.entries(APPEAL_STATUS).map(([value, [label]]) => ({ value, label })), { value: "", label: "Все" }]} />
-      <Table rowKey="id" dataSource={d.results} scroll={{ x: true }} locale={{ emptyText: <Empty description="Апелляций нет" /> }} columns={[
-        { title: "Студент", dataIndex: "student" }, { title: "Группа", dataIndex: "group" }, { title: "Экзамен", dataIndex: "exam" },
+      <Grouped rows={d.results} by={(r) => r.exam} empty={<Empty description="Апелляций нет" />}>{(data) => <Table rowKey="id" size="small" pagination={false} dataSource={data} scroll={{ x: true }} columns={[
+        { title: "Студент", dataIndex: "student" }, { title: "Группа", dataIndex: "group" },
         { title: "Преподаватель", dataIndex: "teacher" }, { title: "Подана", dataIndex: "created_at", render: fmtDate },
         { title: "Статус", dataIndex: "status", render: (s) => <Tag color={APPEAL_STATUS[s][1]}>{APPEAL_STATUS[s][0]}</Tag> },
-        { title: "", render: (_, r) => <Button size="small" type={["submitted", "teacher_done"].includes(r.status) ? "primary" : "default"} onClick={() => { setCur(r); setNote(""); }}>Открыть</Button> }]} />
+        { title: "", render: (_, r) => <Button size="small" type={["submitted", "teacher_done"].includes(r.status) ? "primary" : "default"} onClick={() => { setCur(r); setNote(""); }}>Открыть</Button> }]} />}</Grouped>
       <Modal open={!!cur} width={700} title="Апелляция" onCancel={() => setCur(null)} footer={
         first ? [<Button key="r" danger loading={busy} onClick={() => act("reject")}>Отклонить</Button>, <Button key="f" type="primary" loading={busy} onClick={() => act("forward")}>Передать преподавателю</Button>]
         : second ? [<Button key="b" loading={busy} onClick={() => act("return")}>Вернуть преподавателю</Button>, <Button key="a" type="primary" loading={busy} onClick={() => act("approve")}>Подтвердить и отправить студенту</Button>]
@@ -238,6 +259,7 @@ export default function Admin() {
         <Route path="dashboard" element={<Navigate to="/admin/users" replace />} />
         <Route path="users" element={<Users />} />
         <Route path="teaching" element={<Teaching />} />
+        <Route path="observers" element={<ObserversPlan />} />
         <Route path="requests" element={<Requests />} />
         <Route path="appeals" element={<AppealsAdmin />} />
         <Route path="audit" element={<Audit />} />

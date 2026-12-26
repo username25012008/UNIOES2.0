@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { App, Alert, Button, Checkbox, Empty, Input, InputNumber, Modal, Spin, Table, Tag } from "antd";
 import { api } from "../../api/client.js";
 import { fmtDate } from "../../components/common/constants.js";
+import Grouped from "../../components/common/Grouped.jsx";
 import AppealCard from "../../components/common/AppealCard.jsx";
 import { APPEAL_STATUS } from "../../components/common/constants.js";
 
@@ -35,11 +36,11 @@ export default function Appeals() {
   return (
     <div className="space-y-3">
       <h1 className="text-xl font-semibold">Апелляции студентов</h1>
-      <Table rowKey="id" dataSource={rows} scroll={{ x: true }} locale={{ emptyText: <Empty description="Апелляций нет" /> }} columns={[
-        { title: "Студент", dataIndex: "student" }, { title: "Группа", dataIndex: "group" }, { title: "Экзамен", dataIndex: "exam" },
+      <Grouped rows={rows} by={(r) => r.exam} empty={<Empty description="Апелляций нет" />}>{(data) => <Table rowKey="id" size="small" pagination={false} dataSource={data} scroll={{ x: true }} columns={[
+        { title: "Студент", dataIndex: "student" }, { title: "Группа", dataIndex: "group" },
         { title: "Подана", dataIndex: "created_at", render: fmtDate },
         { title: "Статус", dataIndex: "status", render: (s) => <Tag color={APPEAL_STATUS[s][1]}>{APPEAL_STATUS[s][0]}</Tag> },
-        { title: "", render: (_, r) => <Button size="small" type={r.status === "review" ? "primary" : "default"} onClick={() => open(r)}>{r.status === "review" ? "Рассмотреть" : "Открыть"}</Button> }]} />
+        { title: "", render: (_, r) => <Button size="small" type={r.status === "review" ? "primary" : "default"} onClick={() => open(r)}>{r.status === "review" ? "Рассмотреть" : "Открыть"}</Button> }]} />}</Grouped>
       <Modal open={!!cur} title="Рассмотрение апелляции" onCancel={() => setCur(null)} width={680}
         footer={mine ? [<Button key="r" danger loading={busy} onClick={() => decide(false)}>Рекомендовать отклонить</Button>, <Button key="a" type="primary" loading={busy} onClick={() => decide(true)}>Рекомендовать принять</Button>] : null}>
         {cur && <div className="space-y-3">
